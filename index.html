@@ -1,0 +1,1468 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Instacart Autonomous Delivery — Interactive Prototype</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f3f4f6; display: flex; justify-content: center; align-items: flex-start; min-height: 100vh; padding: 20px; }
+  #root { width: 100%; max-width: 420px; }
+  button { cursor: pointer; font-family: inherit; }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.7; } }
+  @keyframes slideIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+  @keyframes slideDown { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+  .animate-in { animation: slideIn 0.3s ease; }
+  .animate-down { animation: slideDown 0.3s ease; }
+  .animate-fade { animation: fadeIn 0.4s ease; }
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.9/babel.min.js"></script>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useEffect, useCallback } = React;
+
+// ─── Simple Icon Components (SVG) ─────────────────────────────
+const Icons = {
+  MapPin: (p) => <svg width={p.size||20} height={p.size||20} viewBox="0 0 24 24" fill="none" stroke={p.color||"currentColor"} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>,
+  Clock: (p) => <svg width={p.size||20} height={p.size||20} viewBox="0 0 24 24" fill="none" stroke={p.color||"currentColor"} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>,
+  Shield: (p) => <svg width={p.size||20} height={p.size||20} viewBox="0 0 24 24" fill="none" stroke={p.color||"currentColor"} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>,
+  ChevronRight: (p) => <svg width={p.size||20} height={p.size||20} viewBox="0 0 24 24" fill="none" stroke={p.color||"currentColor"} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6"/></svg>,
+  Star: (p) => <svg width={p.size||20} height={p.size||20} viewBox="0 0 24 24" fill={p.fill||"none"} stroke={p.color||"currentColor"} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>,
+  Package: (p) => <svg width={p.size||20} height={p.size||20} viewBox="0 0 24 24" fill="none" stroke={p.color||"currentColor"} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="16.5" y1="9.4" x2="7.5" y2="4.21"/><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>,
+  CheckCircle: (p) => <svg width={p.size||20} height={p.size||20} viewBox="0 0 24 24" fill="none" stroke={p.color||"currentColor"} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>,
+  Check: (p) => <svg width={p.size||20} height={p.size||20} viewBox="0 0 24 24" fill="none" stroke={p.color||"currentColor"} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>,
+  Navigation: (p) => <svg width={p.size||20} height={p.size||20} viewBox="0 0 24 24" fill="none" stroke={p.color||"currentColor"} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>,
+  Eye: (p) => <svg width={p.size||20} height={p.size||20} viewBox="0 0 24 24" fill="none" stroke={p.color||"currentColor"} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>,
+  Zap: (p) => <svg width={p.size||20} height={p.size||20} viewBox="0 0 24 24" fill="none" stroke={p.color||"currentColor"} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>,
+  ArrowLeft: (p) => <svg width={p.size||20} height={p.size||20} viewBox="0 0 24 24" fill="none" stroke={p.color||"currentColor"} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>,
+  Lock: (p) => <svg width={p.size||20} height={p.size||20} viewBox="0 0 24 24" fill="none" stroke={p.color||"currentColor"} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>,
+  Unlock: (p) => <svg width={p.size||20} height={p.size||20} viewBox="0 0 24 24" fill="none" stroke={p.color||"currentColor"} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg>,
+  Camera: (p) => <svg width={p.size||20} height={p.size||20} viewBox="0 0 24 24" fill="none" stroke={p.color||"currentColor"} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>,
+  Battery: (p) => <svg width={p.size||20} height={p.size||20} viewBox="0 0 24 24" fill="none" stroke={p.color||"currentColor"} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="1" y="6" width="18" height="12" rx="2" ry="2"/><line x1="23" y1="13" x2="23" y2="11"/></svg>,
+  Wifi: (p) => <svg width={p.size||20} height={p.size||20} viewBox="0 0 24 24" fill="none" stroke={p.color||"currentColor"} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg>,
+  Home: (p) => <svg width={p.size||20} height={p.size||20} viewBox="0 0 24 24" fill="none" stroke={p.color||"currentColor"} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>,
+  ShoppingCart: (p) => <svg width={p.size||20} height={p.size||20} viewBox="0 0 24 24" fill="none" stroke={p.color||"currentColor"} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>,
+  Clipboard: (p) => <svg width={p.size||20} height={p.size||20} viewBox="0 0 24 24" fill="none" stroke={p.color||"currentColor"} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/></svg>,
+  Info: (p) => <svg width={p.size||20} height={p.size||20} viewBox="0 0 24 24" fill="none" stroke={p.color||"currentColor"} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>,
+  Radio: (p) => <svg width={p.size||20} height={p.size||20} viewBox="0 0 24 24" fill="none" stroke={p.color||"currentColor"} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="2"/><path d="M16.24 7.76a6 6 0 0 1 0 8.49m-8.48-.01a6 6 0 0 1 0-8.49m11.31-2.82a10 10 0 0 1 0 14.14m-14.14 0a10 10 0 0 1 0-14.14"/></svg>,
+  AlertTriangle: (p) => <svg width={p.size||20} height={p.size||20} viewBox="0 0 24 24" fill="none" stroke={p.color||"currentColor"} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>,
+  RefreshCw: (p) => <svg width={p.size||20} height={p.size||20} viewBox="0 0 24 24" fill="none" stroke={p.color||"currentColor"} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>,
+  Bell: (p) => <svg width={p.size||20} height={p.size||20} viewBox="0 0 24 24" fill="none" stroke={p.color||"currentColor"} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>,
+  Phone: (p) => <svg width={p.size||20} height={p.size||20} viewBox="0 0 24 24" fill="none" stroke={p.color||"currentColor"} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>,
+  Share: (p) => <svg width={p.size||20} height={p.size||20} viewBox="0 0 24 24" fill="none" stroke={p.color||"currentColor"} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>,
+  XCircle: (p) => <svg width={p.size||20} height={p.size||20} viewBox="0 0 24 24" fill="none" stroke={p.color||"currentColor"} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>,
+  TrendingUp: (p) => <svg width={p.size||20} height={p.size||20} viewBox="0 0 24 24" fill="none" stroke={p.color||"currentColor"} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>,
+  Users: (p) => <svg width={p.size||20} height={p.size||20} viewBox="0 0 24 24" fill="none" stroke={p.color||"currentColor"} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>,
+  Thermometer: (p) => <svg width={p.size||20} height={p.size||20} viewBox="0 0 24 24" fill="none" stroke={p.color||"currentColor"} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z"/></svg>,
+};
+
+// ─── Design Tokens ──────────────────────────────────────────────
+const C = {
+  green: "#0AAD05", greenDark: "#003D29", greenLight: "#E8F5E8", orange: "#FF7009",
+  orangeLight: "#FFF3EB", cream: "#FFF9F0", white: "#FFFFFF",
+  red: "#EF4444", redLight: "#FEF2F2", blue: "#3B82F6", blueLight: "#EFF6FF",
+  g50: "#F9FAFB", g100: "#F3F4F6", g200: "#E5E7EB", g300: "#D1D5DB",
+  g400: "#9CA3AF", g500: "#6B7280", g600: "#4B5563", g700: "#374151",
+  g800: "#1F2937", g900: "#111827",
+};
+
+// ─── Carrot Logo ────────────────────────────────────────────────
+const CarrotLogo = ({ size = 28 }) => (
+  <svg width={size} height={size} viewBox="0 0 40 40" fill="none">
+    <path d="M20 8C20 8 16 2 12 6C14 8 16 9 20 8Z" fill="#0AAD05"/>
+    <path d="M20 8C20 8 24 2 28 6C26 8 24 9 20 8Z" fill="#0AAD05"/>
+    <path d="M14 10C14 10 12 8 20 8C28 8 26 10 26 10C26 10 28 34 20 38C12 34 14 10 14 10Z" fill="#FF7009"/>
+    <circle cx="18" cy="16" r="1" fill="#FFB366" opacity="0.6"/>
+    <circle cx="22" cy="22" r="0.8" fill="#FFB366" opacity="0.6"/>
+    <circle cx="19" cy="28" r="0.6" fill="#FFB366" opacity="0.6"/>
+  </svg>
+);
+
+// ─── Robot Icon ─────────────────────────────────────────────────
+const RobotIcon = ({ size = 40, color = C.greenDark }) => (
+  <svg width={size} height={size} viewBox="0 0 48 48" fill="none">
+    <rect x="8" y="16" width="32" height="24" rx="6" fill={color}/>
+    <rect x="12" y="40" width="8" height="4" rx="2" fill={color}/>
+    <rect x="28" y="40" width="8" height="4" rx="2" fill={color}/>
+    <circle cx="18" cy="26" r="4" fill="white"/><circle cx="30" cy="26" r="4" fill="white"/>
+    <circle cx="18" cy="26" r="2" fill={C.green}/><circle cx="30" cy="26" r="2" fill={C.green}/>
+    <rect x="20" y="32" width="8" height="3" rx="1.5" fill="white"/>
+    <rect x="20" y="8" width="8" height="10" rx="2" fill={color}/>
+    <circle cx="24" cy="8" r="3" fill={C.green}/>
+    <line x1="4" y1="24" x2="8" y2="24" stroke={color} strokeWidth="3" strokeLinecap="round"/>
+    <line x1="40" y1="24" x2="44" y2="24" stroke={color} strokeWidth="3" strokeLinecap="round"/>
+  </svg>
+);
+
+// ─── Header ─────────────────────────────────────────────────────
+const Header = ({ title, subtitle, showBack, onBack, bg }) => (
+  <div style={{ background: bg || C.greenDark, padding: "16px 20px", display: "flex", alignItems: "center", gap: "12px" }}>
+    {showBack && <button onClick={onBack} style={{ background: "none", border: "none", color: "white", cursor: "pointer", padding: "4px", display: "flex" }}><Icons.ArrowLeft size={20} color="white"/></button>}
+    <CarrotLogo size={24}/>
+    <div style={{ flex: 1 }}>
+      <div style={{ color: "white", fontWeight: 700, fontSize: "16px" }}>{title}</div>
+      {subtitle && <div style={{ color: "rgba(255,255,255,0.7)", fontSize: "12px", marginTop: "2px" }}>{subtitle}</div>}
+    </div>
+  </div>
+);
+
+const Badge = ({ text, color = C.green, bg }) => (
+  <span style={{ background: bg || `${color}18`, color, fontSize: "11px", fontWeight: 700, padding: "3px 8px", borderRadius: "12px", letterSpacing: "0.3px", textTransform: "uppercase" }}>{text}</span>
+);
+
+const ProgressStep = ({ label, active, completed, isLast }) => (
+  <div style={{ display: "flex", alignItems: "center", gap: "6px", flex: isLast ? 0 : 1 }}>
+    <div style={{ width: "22px", height: "22px", borderRadius: "50%", background: completed ? C.green : active ? C.orange : C.g200, display: "flex", alignItems: "center", justifyContent: "center", transition: "all 0.3s ease", flexShrink: 0 }}>
+      {completed ? <Icons.Check size={12} color="white"/> : active ? <div style={{ width: 7, height: 7, borderRadius: "50%", background: "white" }}/> : <div style={{ width: 5, height: 5, borderRadius: "50%", background: C.g400 }}/>}
+    </div>
+    <span style={{ fontSize: "10px", fontWeight: active || completed ? 600 : 400, color: active ? C.orange : completed ? C.green : C.g400, whiteSpace: "nowrap" }}>{label}</span>
+    {!isLast && <div style={{ flex: 1, height: "2px", background: completed ? C.green : C.g200, marginLeft: "4px" }}/>}
+  </div>
+);
+
+// ─── Push Notification Component ────────────────────────────────
+const PushNotification = ({ title, body, icon, onDismiss }) => (
+  <div className="animate-down" style={{ position: "absolute", top: "8px", left: "12px", right: "12px", zIndex: 200, background: "white", borderRadius: "16px", padding: "14px 16px", boxShadow: "0 8px 24px rgba(0,0,0,0.15)", display: "flex", gap: "12px", alignItems: "flex-start", border: `1px solid ${C.g200}` }}>
+    <div style={{ width: "36px", height: "36px", borderRadius: "10px", background: C.greenLight, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>{icon}</div>
+    <div style={{ flex: 1 }}>
+      <div style={{ fontSize: "11px", color: C.g400, marginBottom: "2px" }}>Instacart · now</div>
+      <div style={{ fontSize: "13px", fontWeight: 700, color: C.g900 }}>{title}</div>
+      <div style={{ fontSize: "12px", color: C.g600, marginTop: "2px" }}>{body}</div>
+    </div>
+    <button onClick={onDismiss} style={{ background: "none", border: "none", padding: "2px", flexShrink: 0 }}><Icons.XCircle size={16} color={C.g400}/></button>
+  </div>
+);
+
+// ═════════════════════════════════════════════════════════════════
+// SCREEN 1: CHECKOUT (with eligible/ineligible toggle + first-time promo)
+// ═════════════════════════════════════════════════════════════════
+const DeliverySelection = ({ onNext }) => {
+  const [selected, setSelected] = useState("robot");
+  const [showElig, setShowElig] = useState(false);
+  const [isEligible, setIsEligible] = useState(true);
+  const [showPromo, setShowPromo] = useState(true);
+  const [showOnboarding, setShowOnboarding] = useState(true);
+
+  const eligItems = [
+    { name: "Organic Whole Milk", qty: 1, price: 5.49, unitW: 8.6, w: "1 gal" },
+    { name: "Sourdough Bread", qty: 1, price: 4.99, unitW: 1.5, w: "1 loaf" },
+    { name: "Avocados (bag of 4)", qty: 1, price: 4.29, unitW: 1.0, w: "1 lb" },
+    { name: "Greek Yogurt, Plain", qty: 2, price: 3.98, unitW: 2.0, w: "32 oz ea" },
+    { name: "Baby Spinach", qty: 1, price: 3.49, unitW: 0.3, w: "5 oz" },
+  ];
+  const ineligItems = [
+    ...eligItems,
+    { name: "Case of Water (24pk)", qty: 2, price: 11.98, unitW: 20.0, w: "40 lbs ea" },
+    { name: "Dog Food (Large Bag)", qty: 1, price: 34.99, unitW: 30.0, w: "30 lbs" },
+  ];
+  const items = isEligible ? eligItems : ineligItems;
+  const itemCount = items.reduce((sum, it) => sum + it.qty, 0);
+  const totalWeightNum = items.reduce((sum, it) => sum + it.qty * it.unitW, 0);
+  const totalWeight = totalWeightNum.toFixed(1) + " lbs";
+  const subtotalNum = items.reduce((sum, it) => sum + it.price * it.qty, 0);
+  const subtotal = "$" + subtotalNum.toFixed(2);
+
+  const opts = [
+    { id: "robot", label: "Robot Delivery", price: isEligible ? "FREE" : null, note: isEligible ? "with Instacart+" : null, time: "25-35 min", badge: "NEW", desc: isEligible ? "Autonomous sidewalk robot" : "Order exceeds weight limit (30 lbs max)", icon: <RobotIcon size={26} color={isEligible ? C.greenDark : C.g400}/>, disabled: !isEligible },
+    { id: "priority", label: "Priority Delivery", price: "$5.99", note: null, time: "30-45 min", badge: null, desc: "Shopper picks & delivers", icon: <Icons.Zap size={20} color={C.orange}/>, disabled: false },
+    { id: "standard", label: "Standard Delivery", price: "$3.99", note: null, time: "60+ min", badge: null, desc: "Scheduled window", icon: <Icons.Clock size={20} color={C.g500}/>, disabled: false },
+  ];
+  // Totals: subtotal + service($1.99) + delivery - discounts
+  const computeTotal = (delivery, discount = 0) => "$" + (subtotalNum + 1.99 + delivery - discount).toFixed(2);
+  const totals = { robot: computeTotal(0, 1.99 + 5.00), priority: computeTotal(5.99), standard: computeTotal(3.99) };
+  const ineligTotals = { priority: computeTotal(5.99), standard: computeTotal(3.99) };
+
+  useEffect(() => {
+    if (!isEligible && selected === "robot") setSelected("priority");
+  }, [isEligible]);
+
+  return (
+    <div className="animate-in" style={{ background: C.g50, minHeight: "100%" }}>
+      <Header title="Checkout" subtitle="Kroger — Frisco, TX"/>
+
+      {/* First-time onboarding modal */}
+      {showOnboarding && isEligible && <div style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, background: "rgba(0,0,0,0.5)", zIndex: 300, display: "flex", alignItems: "center", justifyContent: "center", padding: "20px" }}>
+        <div className="animate-in" style={{ background: "white", borderRadius: "24px", padding: "28px 24px", maxWidth: "380px", width: "100%", textAlign: "center" }}>
+          <RobotIcon size={64} color={C.greenDark}/>
+          <div style={{ fontSize: "20px", fontWeight: 800, color: C.g900, marginTop: "16px" }}>Meet Your Delivery Robot!</div>
+          <div style={{ fontSize: "13px", color: C.g500, marginTop: "8px", lineHeight: "1.6" }}>A temperature-controlled sidewalk robot delivers your groceries right to your door. Track it live, unlock with a code, and grab your items.</div>
+          <div style={{ background: C.greenLight, borderRadius: "12px", padding: "12px", marginTop: "16px", display: "flex", alignItems: "center", gap: "8px" }}>
+            <Icons.Zap size={16} color={C.green}/>
+            <span style={{ fontSize: "13px", color: C.greenDark, fontWeight: 600 }}>$5 off your first robot delivery!</span>
+          </div>
+          <div style={{ display: "flex", gap: "8px", marginTop: "6px" }}>
+            {[{i: <Icons.Shield size={14} color={C.green}/>, t: "Locked & GPS-tracked"}, {i: <Icons.Thermometer size={14} color={C.blue}/>, t: "Temperature-controlled"}, {i: <Icons.Camera size={14} color={C.orange}/>, t: "360° camera"}].map((f, i) => (
+              <div key={i} style={{ flex: 1, background: C.g50, borderRadius: "8px", padding: "8px 4px", textAlign: "center" }}>
+                <div style={{ display: "flex", justifyContent: "center", marginBottom: "4px" }}>{f.i}</div>
+                <div style={{ fontSize: "10px", color: C.g600 }}>{f.t}</div>
+              </div>
+            ))}
+          </div>
+          <button onClick={() => setShowOnboarding(false)} style={{ width: "100%", padding: "14px", borderRadius: "14px", background: C.green, color: "white", border: "none", fontSize: "15px", fontWeight: 700, marginTop: "16px" }}>Got it, let's try it!</button>
+          <button onClick={() => { setShowOnboarding(false); }} style={{ background: "none", border: "none", color: C.g400, fontSize: "12px", marginTop: "8px" }}>Maybe later</button>
+        </div>
+      </div>}
+
+      {/* Eligible / Ineligible toggle for demo */}
+      <div style={{ background: "#F0F0FF", padding: "8px 20px", display: "flex", alignItems: "center", gap: "8px", borderBottom: "1px solid #D0D0FF" }}>
+        <Icons.Eye size={12} color="#6366F1"/>
+        <span style={{ fontSize: "10px", color: "#4338CA", fontWeight: 600, flex: 1 }}>DEMO: Toggle order type</span>
+        <button onClick={() => setIsEligible(true)} style={{ padding: "4px 10px", borderRadius: "8px", border: "none", fontSize: "10px", fontWeight: 600, background: isEligible ? "#6366F1" : "#E0E0FF", color: isEligible ? "white" : "#6366F1" }}>Eligible</button>
+        <button onClick={() => setIsEligible(false)} style={{ padding: "4px 10px", borderRadius: "8px", border: "none", fontSize: "10px", fontWeight: 600, background: !isEligible ? "#6366F1" : "#E0E0FF", color: !isEligible ? "white" : "#6366F1" }}>Ineligible</button>
+      </div>
+
+      {/* Eligibility banner */}
+      {isEligible ? (
+        <div style={{ background: C.greenLight, padding: "12px 20px", display: "flex", alignItems: "center", gap: "10px", borderBottom: `1px solid ${C.green}30` }}>
+          <Icons.CheckCircle size={18} color={C.green}/>
+          <span style={{ fontSize: "13px", color: C.greenDark, fontWeight: 600, flex: 1 }}>Your order qualifies for Robot Delivery</span>
+          <button onClick={() => setShowElig(!showElig)} style={{ background: "none", border: "none", color: C.green, fontSize: "12px", cursor: "pointer", textDecoration: "underline" }}>Why?</button>
+        </div>
+      ) : (
+        <div style={{ background: C.orangeLight, padding: "12px 20px", display: "flex", alignItems: "center", gap: "10px", borderBottom: `1px solid ${C.orange}30` }}>
+          <Icons.Info size={18} color={C.orange}/>
+          <span style={{ fontSize: "13px", color: C.orange, fontWeight: 600, flex: 1 }}>Robot Delivery not available for this order</span>
+          <button onClick={() => setShowElig(!showElig)} style={{ background: "none", border: "none", color: C.orange, fontSize: "12px", cursor: "pointer", textDecoration: "underline" }}>Why?</button>
+        </div>
+      )}
+
+      {showElig && <div className="animate-in" style={{ background: "white", margin: "8px 20px 0", padding: "14px", borderRadius: "12px", border: `1px solid ${C.g200}`, fontSize: "12px", color: C.g600, lineHeight: "1.8" }}>
+        <div style={{ fontWeight: 600, color: C.greenDark, marginBottom: "8px", fontSize: "13px" }}>{isEligible ? "Eligibility Criteria Met:" : "Eligibility Check:"}</div>
+        {isEligible ? (
+          [`Order weight: ${totalWeight} (under 30 lb limit)`,`Items: ${itemCount} (under 15 item limit)`,"Distance: 1.2 mi from store (within 2 mi range)","Address type: Single-family home","Weather: Clear, 72\u00B0F — optimal conditions","Robot available: 3 robots in zone"].map((t,i) => <div key={i} style={{ display: "flex", alignItems: "center", gap: "6px", marginBottom: "3px" }}><Icons.CheckCircle size={14} color={C.green}/> {t}</div>)
+        ) : (
+          [
+            { t: `Order weight: ${totalWeight} (exceeds 30 lb limit)`, pass: false },
+            { t: `Items: ${itemCount} (under 15 item limit)`, pass: true },
+            { t: "Distance: 1.2 mi from store (within 2 mi range)", pass: true },
+            { t: "Address type: Single-family home", pass: true },
+          ].map((item,i) => <div key={i} style={{ display: "flex", alignItems: "center", gap: "6px", marginBottom: "3px" }}>
+            {item.pass ? <Icons.CheckCircle size={14} color={C.green}/> : <Icons.XCircle size={14} color={C.red}/>}
+            <span style={{ color: item.pass ? C.g600 : C.red }}>{item.t}</span>
+          </div>)
+        )}
+        {!isEligible && <div style={{ marginTop: "8px", padding: "10px", background: C.greenLight, borderRadius: "8px", fontSize: "12px", color: C.greenDark }}>
+          <strong>Tip:</strong> Remove heavy items (water, dog food) to qualify for free robot delivery. Orders under 30 lbs and 15 items are eligible.
+        </div>}
+      </div>}
+
+      <div style={{ padding: "16px 20px" }}>
+        {/* Social proof */}
+        {isEligible && <div style={{ background: "white", borderRadius: "12px", padding: "10px 14px", marginBottom: "12px", display: "flex", alignItems: "center", gap: "10px", boxShadow: "0 1px 3px rgba(0,0,0,0.06)" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "-4px" }}>
+            {["#FFB366","#66BB6A","#42A5F5"].map((c,i) => <div key={i} style={{ width: "20px", height: "20px", borderRadius: "50%", background: c, border: "2px solid white", marginLeft: i > 0 ? "-6px" : 0, display: "flex", alignItems: "center", justifyContent: "center", fontSize: "9px", color: "white", fontWeight: 700 }}>{["S","J","M"][i]}</div>)}
+          </div>
+          <span style={{ fontSize: "12px", color: C.g600 }}><strong style={{ color: C.g800 }}>1,247 robot deliveries</strong> in Frisco this week</span>
+        </div>}
+
+        {/* First-time promo banner */}
+        {isEligible && showPromo && <div className="animate-in" style={{ background: "linear-gradient(135deg, #003D29, #0AAD05)", borderRadius: "16px", padding: "14px 16px", marginBottom: "12px", display: "flex", alignItems: "center", gap: "12px", position: "relative" }}>
+          <div style={{ fontSize: "28px" }}>🎉</div>
+          <div style={{ flex: 1 }}>
+            <div style={{ color: "white", fontWeight: 700, fontSize: "14px" }}>$5 off your first Robot Delivery</div>
+            <div style={{ color: "rgba(255,255,255,0.8)", fontSize: "11px", marginTop: "2px" }}>Applied automatically at checkout</div>
+          </div>
+          <button onClick={() => setShowPromo(false)} style={{ background: "none", border: "none", color: "rgba(255,255,255,0.6)", fontSize: "16px", position: "absolute", top: "8px", right: "10px" }}>×</button>
+        </div>}
+
+        <div style={{ background: "white", borderRadius: "16px", padding: "16px", boxShadow: "0 1px 3px rgba(0,0,0,0.06)", marginBottom: "16px" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "12px" }}>
+            <span style={{ fontWeight: 700, fontSize: "15px", color: C.g800 }}>Order Summary</span>
+            <span style={{ fontSize: "12px", color: C.g500 }}>{itemCount} items · {totalWeight}</span>
+          </div>
+          {items.map((it,i) => <div key={i} style={{ display: "flex", justifyContent: "space-between", padding: "6px 0", borderTop: i > 0 ? `1px solid ${C.g100}` : "none" }}>
+            <div><div style={{ fontSize: "13px", color: C.g700 }}>{it.name}</div><div style={{ fontSize: "11px", color: C.g400 }}>Qty: {it.qty} · {it.w} · {(it.qty * it.unitW).toFixed(1)} lbs</div></div>
+            <span style={{ fontSize: "13px", fontWeight: 600, color: C.g800 }}>${(it.price * it.qty).toFixed(2)}</span>
+          </div>)}
+          <div style={{ display: "flex", justifyContent: "space-between", marginTop: "12px", paddingTop: "12px", borderTop: `2px solid ${C.g200}` }}>
+            <span style={{ fontWeight: 700, fontSize: "15px" }}>Subtotal</span><span style={{ fontWeight: 700, fontSize: "15px" }}>{subtotal}</span>
+          </div>
+        </div>
+
+        <div style={{ background: "white", borderRadius: "16px", padding: "16px", boxShadow: "0 1px 3px rgba(0,0,0,0.06)", marginBottom: "16px", display: "flex", alignItems: "center", gap: "12px" }}>
+          <div style={{ width: "36px", height: "36px", borderRadius: "10px", background: C.greenLight, display: "flex", alignItems: "center", justifyContent: "center" }}><Icons.Home size={18} color={C.green}/></div>
+          <div style={{ flex: 1 }}><div style={{ fontSize: "13px", fontWeight: 600, color: C.g800 }}>Delivery Address</div><div style={{ fontSize: "12px", color: C.g500 }}>4821 Preston Rd, Frisco, TX 75034</div></div>
+          <Icons.ChevronRight size={16} color={C.g400}/>
+        </div>
+
+        <div style={{ fontWeight: 700, fontSize: "15px", color: C.g800, marginBottom: "12px" }}>Choose Delivery Method</div>
+        {opts.map(o => <button key={o.id} onClick={() => !o.disabled && setSelected(o.id)} style={{ width: "100%", background: o.disabled ? C.g50 : "white", border: `2px solid ${o.disabled ? C.g200 : selected === o.id ? C.green : C.g200}`, borderRadius: "16px", padding: "14px 16px", marginBottom: "10px", cursor: o.disabled ? "not-allowed" : "pointer", display: "flex", alignItems: "center", gap: "14px", transition: "all 0.2s", boxShadow: selected === o.id ? `0 0 0 1px ${C.green}40` : "none", opacity: o.disabled ? 0.6 : 1 }}>
+          <div style={{ width: "44px", height: "44px", borderRadius: "12px", background: o.disabled ? C.g100 : selected === o.id ? C.greenLight : C.g100, display: "flex", alignItems: "center", justifyContent: "center" }}>{o.icon}</div>
+          <div style={{ flex: 1, textAlign: "left" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "8px" }}><span style={{ fontWeight: 600, fontSize: "14px", color: o.disabled ? C.g400 : C.g800 }}>{o.label}</span>{o.badge && !o.disabled && <Badge text={o.badge}/>}{o.disabled && <Badge text="INELIGIBLE" color={C.g400} bg={C.g200}/>}</div>
+            <div style={{ fontSize: "12px", color: o.disabled ? C.g400 : C.g500, marginTop: "2px" }}>{o.desc}</div>
+          </div>
+          {!o.disabled && <div style={{ textAlign: "right" }}>
+            <div style={{ fontWeight: 700, fontSize: "15px", color: o.id === "robot" ? C.green : C.g800 }}>{o.price}</div>
+            {o.note && <div style={{ fontSize: "10px", color: C.green }}>{o.note}</div>}
+            <div style={{ fontSize: "11px", color: C.g500 }}>{o.time}</div>
+          </div>}
+          <div style={{ width: "20px", height: "20px", borderRadius: "50%", border: `2px solid ${o.disabled ? C.g200 : selected === o.id ? C.green : C.g300}`, background: selected === o.id && !o.disabled ? C.green : "transparent", display: "flex", alignItems: "center", justifyContent: "center" }}>
+            {selected === o.id && !o.disabled && <Icons.Check size={12} color="white"/>}
+          </div>
+        </button>)}
+
+        {selected === "robot" && isEligible && <div className="animate-in" style={{ background: C.cream, borderRadius: "16px", padding: "16px", border: `1px solid ${C.orange}30`, marginBottom: "16px" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "10px" }}><Icons.Info size={16} color={C.orange}/><span style={{ fontWeight: 600, fontSize: "13px", color: C.greenDark }}>How Robot Delivery Works</span></div>
+          {["A store associate picks and packs your order","Your order is loaded into a temperature-controlled robot","Track the robot live on the map as it navigates to you","Use your unique code to unlock and retrieve your groceries"].map((s,i) => <div key={i} style={{ display: "flex", gap: "8px", marginBottom: "6px", fontSize: "12px", color: C.g600 }}><span style={{ fontWeight: 700, color: C.greenDark, minWidth: "16px" }}>{i+1}.</span>{s}</div>)}
+        </div>}
+
+        <div style={{ background: "white", borderRadius: "16px", padding: "16px", boxShadow: "0 1px 3px rgba(0,0,0,0.06)", marginBottom: "20px" }}>
+          {isEligible ? (
+            [["Subtotal",subtotal],["Service fee","$1.99"],["Delivery fee",selected==="robot"?"$0.00":selected==="priority"?"$5.99":"$3.99"],...(selected==="robot"?[["Instacart+ savings","\u2212$1.99"],["First robot delivery","\u2212$5.00"]]:selected==="priority"?[]:[])].map(([l,v],i) => <div key={i} style={{ display: "flex", justifyContent: "space-between", marginBottom: "8px", fontSize: "13px" }}><span style={{ color: C.g600 }}>{l}</span><span style={{ fontWeight: 500, color: v.startsWith("\u2212") || v === "$0.00" ? C.green : C.g800 }}>{v}</span></div>)
+          ) : (
+            [["Subtotal",subtotal],["Service fee","$1.99"],["Delivery fee",selected==="priority"?"$5.99":"$3.99"]].map(([l,v],i) => <div key={i} style={{ display: "flex", justifyContent: "space-between", marginBottom: "8px", fontSize: "13px" }}><span style={{ color: C.g600 }}>{l}</span><span style={{ fontWeight: 500, color: C.g800 }}>{v}</span></div>)
+          )}
+          <div style={{ display: "flex", justifyContent: "space-between", paddingTop: "12px", borderTop: `2px solid ${C.g200}`, marginTop: "4px" }}>
+            <span style={{ fontWeight: 700, fontSize: "16px" }}>Total</span>
+            <span style={{ fontWeight: 700, fontSize: "16px" }}>{isEligible ? totals[selected] : ineligTotals[selected]}</span>
+          </div>
+          {selected === "robot" && isEligible && <div style={{ background: C.greenLight, borderRadius: "8px", padding: "8px 12px", marginTop: "10px", display: "flex", alignItems: "center", gap: "6px" }}><Icons.Zap size={14} color={C.green}/><span style={{ fontSize: "12px", color: C.green, fontWeight: 600 }}>You're saving $12.98 with Robot Delivery + Instacart+ + first order discount</span></div>}
+        </div>
+
+        <button onClick={() => isEligible && selected === "robot" ? onNext() : null} style={{ width: "100%", padding: "16px", borderRadius: "16px", background: C.green, color: "white", border: "none", fontSize: "16px", fontWeight: 700, boxShadow: "0 4px 12px rgba(10,173,5,0.3)" }}>
+          Place Order — {isEligible ? totals[selected] : ineligTotals[selected]}
+        </button>
+        {isEligible && selected === "robot" && <div style={{ textAlign: "center", marginTop: "10px", fontSize: "11px", color: C.g400 }}>Estimated arrival by 2:45 PM today</div>}
+      </div>
+    </div>
+  );
+};
+
+// ═════════════════════════════════════════════════════════════════
+// SCREEN 2: LIVE TRACKING (with notifications + delay scenario)
+// ═════════════════════════════════════════════════════════════════
+const LiveTracking = ({ onNext, onBack }) => {
+  const [progress, setProgress] = useState(0);
+  const [step, setStep] = useState(0);
+  const [showNotif, setShowNotif] = useState(false);
+  const [notifShown, setNotifShown] = useState({});
+  const [showDelay, setShowDelay] = useState(false);
+  const [delayDismissed, setDelayDismissed] = useState(false);
+  const [showShareETA, setShowShareETA] = useState(false);
+  const [showSwitchConfirm, setShowSwitchConfirm] = useState(false);
+  const [switchedToShopper, setSwitchedToShopper] = useState(false);
+
+  const steps = ["Order Picked", "Loading Robot", "On the Way", "Arriving"];
+  useEffect(() => { const t = setInterval(() => setProgress(p => p >= 100 ? (clearInterval(t), 100) : p + 0.5), 80); return () => clearInterval(t); }, []);
+  useEffect(() => { if (progress < 15) setStep(0); else if (progress < 30) setStep(1); else if (progress < 85) setStep(2); else setStep(3); }, [progress]);
+
+  // Trigger notifications at key moments
+  useEffect(() => {
+    if (progress >= 15 && !notifShown.loading) {
+      setShowNotif("loading");
+      setNotifShown(p => ({...p, loading: true}));
+      setTimeout(() => setShowNotif(false), 3500);
+    }
+    if (progress >= 30 && !notifShown.enroute) {
+      setShowNotif("enroute");
+      setNotifShown(p => ({...p, enroute: true}));
+      setTimeout(() => setShowNotif(false), 3500);
+    }
+    if (progress >= 50 && progress < 55 && !showDelay && !delayDismissed && !notifShown.delay) {
+      setShowDelay(true);
+      setNotifShown(p => ({...p, delay: true}));
+    }
+    if (progress >= 85 && !notifShown.arriving) {
+      setShowNotif("arriving");
+      setNotifShown(p => ({...p, arriving: true}));
+      setTimeout(() => setShowNotif(false), 3500);
+    }
+  }, [progress]);
+
+  // Robot follows road grid: Kroger(60,260) → go north on Preston Rd(60) to Main St(100) → east on Main St to Legacy Dr(340) → south on Legacy Dr to Home(340,100)
+  const waypoints = [[60,260],[60,200],[60,150],[60,100],[120,100],[180,100],[240,100],[300,100],[340,100]];
+  const totalSegs = waypoints.length - 1;
+  const exactSeg = (progress / 100) * totalSegs;
+  const segIdx = Math.min(Math.floor(exactSeg), totalSegs - 1);
+  const segT = exactSeg - segIdx;
+  const robotX = waypoints[segIdx][0] + (waypoints[segIdx+1][0] - waypoints[segIdx][0]) * segT;
+  const robotY = waypoints[segIdx][1] + (waypoints[segIdx+1][1] - waypoints[segIdx][1]) * segT;
+  const eta = Math.max(1, Math.round(28 - (progress / 100) * 27));
+
+  const notifMessages = {
+    loading: { title: "Order loaded into robot", body: "SR-2847 is being loaded with your groceries at Kroger." },
+    enroute: { title: "Your robot is on its way!", body: "SR-2847 just left Kroger on Preston Rd heading to your home." },
+    arriving: { title: "Almost there!", body: "Your robot is arriving in ~1 min. Have your unlock code ready!" },
+  };
+
+  return (
+    <div className="animate-in" style={{ background: C.g50, minHeight: "100%", position: "relative" }}>
+      {/* Push notifications */}
+      {showNotif && notifMessages[showNotif] && <PushNotification title={notifMessages[showNotif].title} body={notifMessages[showNotif].body} icon={<RobotIcon size={22} color={C.greenDark}/>} onDismiss={() => setShowNotif(false)}/>}
+
+      <Header title="Tracking Your Robot" subtitle={`ETA: ${eta} min · Arrives by 2:45 PM`} showBack onBack={onBack}/>
+      <div style={{ background: "white", padding: "14px 20px", borderBottom: `1px solid ${C.g100}` }}>
+        <div style={{ display: "flex", alignItems: "center", gap: "4px" }}>{steps.map((s,i) => <ProgressStep key={i} label={s} active={step===i} completed={step>i} isLast={i===steps.length-1}/>)}</div>
+      </div>
+
+      {/* Delay/obstacle notification */}
+      {showDelay && !delayDismissed && <div className="animate-in" style={{ margin: "12px 20px 0", background: C.orangeLight, borderRadius: "14px", padding: "14px 16px", border: `1px solid ${C.orange}30` }}>
+        <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "10px" }}>
+          <Icons.AlertTriangle size={18} color={C.orange}/>
+          <div style={{ flex: 1 }}>
+            <div style={{ fontWeight: 700, fontSize: "13px", color: C.g800 }}>Minor delay: Obstacle detected</div>
+            <div style={{ fontSize: "12px", color: C.g600, marginTop: "2px" }}>Your robot is rerouting around a construction zone on Stonebrook Pkwy. ETA updated to +3 min.</div>
+          </div>
+        </div>
+        <div style={{ display: "flex", gap: "8px" }}>
+          <button onClick={() => setDelayDismissed(true)} style={{ flex: 1, padding: "10px", borderRadius: "10px", background: "white", border: `1px solid ${C.g200}`, fontSize: "12px", fontWeight: 600, color: C.g700 }}>OK, keep tracking</button>
+          <button onClick={() => setShowSwitchConfirm(true)} style={{ flex: 1, padding: "10px", borderRadius: "10px", background: C.orange, border: "none", fontSize: "12px", fontWeight: 600, color: "white" }}>Switch to shopper</button>
+        </div>
+      </div>}
+
+      {/* Switch to shopper confirmation */}
+      {showSwitchConfirm && <div style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, background: "rgba(0,0,0,0.5)", zIndex: 300, display: "flex", alignItems: "center", justifyContent: "center", padding: "20px" }}>
+        <div className="animate-in" style={{ background: "white", borderRadius: "20px", padding: "24px", maxWidth: "380px", width: "100%" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "14px" }}><Icons.Users size={20} color={C.orange}/><span style={{ fontWeight: 700, fontSize: "16px", color: C.g900 }}>Switch to Shopper?</span></div>
+          <div style={{ fontSize: "13px", color: C.g600, lineHeight: "1.6", marginBottom: "16px" }}>A shopper will pick up your order from the robot and deliver it to you by hand. Your updated ETA will be <strong>45-60 min</strong> (from current {eta} min).</div>
+          <div style={{ background: C.orangeLight, borderRadius: "10px", padding: "10px 12px", marginBottom: "16px", fontSize: "12px", color: C.orange }}>Note: Robot delivery savings will no longer apply. Delivery fee: $5.99</div>
+          <div style={{ display: "flex", gap: "8px" }}>
+            <button onClick={() => setShowSwitchConfirm(false)} style={{ flex: 1, padding: "12px", borderRadius: "12px", background: C.g100, border: "none", fontSize: "13px", fontWeight: 600, color: C.g700 }}>Keep Robot</button>
+            <button onClick={() => { setSwitchedToShopper(true); setShowSwitchConfirm(false); setDelayDismissed(true); }} style={{ flex: 1, padding: "12px", borderRadius: "12px", background: C.orange, border: "none", fontSize: "13px", fontWeight: 700, color: "white" }}>Switch to Shopper</button>
+          </div>
+        </div>
+      </div>}
+
+      {/* Switched to shopper banner */}
+      {switchedToShopper && <div className="animate-in" style={{ margin: "12px 20px 0", background: C.blueLight, borderRadius: "14px", padding: "14px 16px", border: `1px solid ${C.blue}30` }}>
+        <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+          <Icons.Users size={18} color={C.blue}/>
+          <div>
+            <div style={{ fontWeight: 700, fontSize: "13px", color: C.g800 }}>Switched to Shopper Delivery</div>
+            <div style={{ fontSize: "12px", color: C.g600, marginTop: "2px" }}>A shopper is picking up your order. Updated ETA: 45-60 min.</div>
+          </div>
+        </div>
+      </div>}
+
+      {/* Map with street names */}
+      <div style={{ margin: "16px 20px", borderRadius: "20px", overflow: "hidden", boxShadow: "0 2px 8px rgba(0,0,0,0.08)", background: "white" }}>
+        <svg viewBox="0 0 400 300" style={{ width: "100%", display: "block" }}>
+          <rect width="400" height="300" fill="#EEF2E6"/>
+          {[60,120,180,240,300,360].map(x => <line key={`v${x}`} x1={x} y1="0" x2={x} y2="300" stroke="#D4DBC8" strokeWidth="8"/>)}
+          {[50,100,150,200,250].map(y => <line key={`h${y}`} x1="0" y1={y} x2="400" y2={y} stroke="#D4DBC8" strokeWidth="8"/>)}
+          {/* Street name labels */}
+          <text x="200" y="206" textAnchor="middle" fill="#8B9A7B" fontSize="8" fontWeight="500" letterSpacing="2">STONEBROOK PKWY</text>
+          <text x="63" y="148" textAnchor="middle" fill="#8B9A7B" fontSize="8" fontWeight="500" transform="rotate(-90, 63, 148)" letterSpacing="2">PRESTON RD</text>
+          <text x="340" y="148" textAnchor="middle" fill="#8B9A7B" fontSize="8" fontWeight="500" transform="rotate(-90, 340, 148)" letterSpacing="2">LEGACY DR</text>
+          <text x="200" y="106" textAnchor="middle" fill="#8B9A7B" fontSize="8" fontWeight="500" letterSpacing="2">MAIN ST</text>
+          {/* Route path — follows roads */}
+          <path d="M60 260 L60 100 L340 100" stroke="#B8C4A8" strokeWidth="12" fill="none" strokeLinecap="round" strokeLinejoin="round"/>
+          <path d="M60 260 L60 100 L340 100" stroke={C.green} strokeWidth="4" fill="none" strokeDasharray="8 4" strokeLinecap="round" strokeLinejoin="round" opacity="0.8"/>
+          {/* Buildings */}
+          {[[30,30,40,30],[90,40,35,25],[160,30,30,35],[250,40,45,25],[330,30,40,30],[20,110,35,30],[100,105,30,35],[200,100,40,25],[300,115,35,30],[40,170,30,25],[140,160,35,30],[260,175,30,25],[350,165,40,30],[80,225,35,25],[180,230,30,30],[280,220,35,25],[360,240,30,30]].map(([x,y,w,h],i) => <rect key={i} x={x} y={y} width={w} height={h} rx="3" fill="#C8D1BC" opacity="0.6"/>)}
+          {/* Store marker */}
+          <g transform="translate(48, 235)"><circle cx="12" cy="12" r="16" fill={C.orange} opacity="0.2"/><circle cx="12" cy="12" r="10" fill={C.orange}/><text x="12" y="16" textAnchor="middle" fill="white" fontSize="12" fontWeight="bold">K</text></g>
+          <text x="60" y="286" textAnchor="middle" fill={C.g700} fontSize="10" fontWeight="600">Kroger</text>
+          {/* Home marker */}
+          <g transform="translate(328, 75)"><circle cx="12" cy="12" r="16" fill={C.green} opacity="0.2"/><circle cx="12" cy="12" r="10" fill={C.green}/><text x="12" y="16" textAnchor="middle" fill="white" fontSize="11">H</text></g>
+          <text x="340" y="63" textAnchor="middle" fill={C.g700} fontSize="10" fontWeight="600">Home</text>
+          {/* Robot */}
+          <g transform={`translate(${Math.min(robotX,340)-12}, ${Math.max(robotY,100)-12})`}><circle cx="12" cy="12" r="14" fill={C.green} opacity="0.2"/><circle cx="12" cy="12" r="10" fill={C.green} opacity="0.3"/><rect x="4" y="6" width="16" height="12" rx="3" fill={C.greenDark}/><circle cx="9" cy="11" r="2" fill="white"/><circle cx="15" cy="11" r="2" fill="white"/><circle cx="9" cy="11" r="1" fill={C.green}/><circle cx="15" cy="11" r="1" fill={C.green}/></g>
+          <rect x={Math.min(robotX,340)-30} y={Math.max(robotY,100)-30} width="60" height="18" rx="9" fill="white" stroke={C.green} strokeWidth="1"/>
+          <text x={Math.min(robotX,340)} y={Math.max(robotY,100)-18} textAnchor="middle" fill={C.greenDark} fontSize="9" fontWeight="600">{(1.2-(progress/100)*1.2).toFixed(1)} mi</text>
+        </svg>
+      </div>
+
+      {/* Robot info card */}
+      <div style={{ margin: "0 20px", background: "white", borderRadius: "16px", padding: "16px", boxShadow: "0 1px 3px rgba(0,0,0,0.06)" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: "14px", marginBottom: "14px" }}>
+          <div style={{ width: "48px", height: "48px", borderRadius: "14px", background: C.greenLight, display: "flex", alignItems: "center", justifyContent: "center" }}><RobotIcon size={32} color={C.greenDark}/></div>
+          <div style={{ flex: 1 }}><div style={{ fontWeight: 700, fontSize: "15px", color: C.g800 }}>Robot SR-2847</div><div style={{ fontSize: "12px", color: C.g500 }}>Serve Robotics · Temperature-controlled</div></div>
+          <Badge text={step>=2?"En Route":step===1?"Loading":"Picked"} color={step>=2?C.green:C.orange}/>
+        </div>
+        <div style={{ display: "flex", gap: "10px" }}>
+          {[{i:<Icons.Package size={14} color={C.green}/>,l:"Items",v:"6"},{i:<Icons.MapPin size={14} color={C.green}/>,l:"Distance",v:`${(1.2-(progress/100)*1.2).toFixed(1)} mi`},{i:<Icons.Clock size={14} color={C.orange}/>,l:"ETA",v:`${eta} min`},{i:<Icons.Thermometer size={14} color={C.blue}/>,l:"Milk",v:"37°F"}].map((s,i) => <div key={i} style={{ flex: 1, background: C.g50, borderRadius: "10px", padding: "10px 6px", textAlign: "center" }}><div style={{ display: "flex", justifyContent: "center", marginBottom: "4px" }}>{s.i}</div><div style={{ fontSize: "13px", fontWeight: 700, color: C.g800 }}>{s.v}</div><div style={{ fontSize: "10px", color: C.g500 }}>{s.l}</div></div>)}
+        </div>
+      </div>
+
+      {/* Share ETA + Live camera */}
+      <div style={{ margin: "12px 20px", display: "flex", gap: "10px" }}>
+        <button onClick={() => setShowShareETA(true)} style={{ flex: 1, background: "white", borderRadius: "12px", padding: "12px", border: `1px solid ${C.g200}`, display: "flex", alignItems: "center", justifyContent: "center", gap: "8px" }}>
+          <Icons.Share size={14} color={C.green}/><span style={{ fontSize: "12px", fontWeight: 600, color: C.g700 }}>Share ETA</span>
+        </button>
+        <div style={{ flex: 1, background: C.g50, borderRadius: "12px", padding: "12px", display: "flex", alignItems: "center", justifyContent: "center", gap: "8px", border: `1px solid ${C.g200}` }}>
+          <Icons.Shield size={14} color={C.green}/>
+          <span style={{ fontSize: "12px", fontWeight: 600, color: C.g700 }}>360° security cameras active</span>
+        </div>
+      </div>
+
+      {showShareETA && <div className="animate-in" style={{ margin: "0 20px 12px", background: C.greenLight, borderRadius: "12px", padding: "12px 16px", display: "flex", alignItems: "center", gap: "10px" }}>
+        <Icons.CheckCircle size={16} color={C.green}/>
+        <span style={{ fontSize: "12px", color: C.greenDark, fontWeight: 600 }}>ETA shared! Link copied to clipboard.</span>
+      </div>}
+
+      {/* Help button */}
+      <div style={{ margin: "0 20px 12px" }}>
+        <button style={{ width: "100%", padding: "12px", borderRadius: "12px", background: "white", border: `1px solid ${C.g200}`, fontSize: "13px", fontWeight: 600, color: C.g600, display: "flex", alignItems: "center", justifyContent: "center", gap: "8px" }}><Icons.Phone size={14} color={C.g500}/> Need Help? Contact Support</button>
+      </div>
+
+      {progress >= 85 && <div className="animate-in" style={{ padding: "0 20px 20px" }}><button onClick={onNext} style={{ width: "100%", padding: "16px", borderRadius: "16px", background: C.green, color: "white", border: "none", fontSize: "15px", fontWeight: 700, boxShadow: "0 4px 12px rgba(10,173,5,0.3)", animation: "pulse 1.5s infinite" }}>Robot is Arriving — Get Unlock Code</button></div>}
+    </div>
+  );
+};
+
+// ═════════════════════════════════════════════════════════════════
+// SCREEN 3: ARRIVAL & UNLOCK (with code expiry + item verification)
+// ═════════════════════════════════════════════════════════════════
+const ArrivalUnlock = ({ onNext, onBack }) => {
+  const [unlocked, setUnlocked] = useState(false);
+  const [verified, setVerified] = useState(false);
+  const [codeExpired, setCodeExpired] = useState(false);
+  const [codeRegenerated, setCodeRegenerated] = useState(false);
+  const [timeLeft, setTimeLeft] = useState(600); // 10 minutes
+  const [showIssue, setShowIssue] = useState(false);
+  const code = codeRegenerated ? "193748" : "847293";
+
+  useEffect(() => {
+    if (unlocked || codeExpired) return;
+    const t = setInterval(() => setTimeLeft(p => {
+      if (p <= 1) { setCodeExpired(true); clearInterval(t); return 0; }
+      return p - 1;
+    }), 1000);
+    return () => clearInterval(t);
+  }, [unlocked, codeExpired]);
+
+  const formatTime = (s) => `${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}`;
+
+  return (
+    <div className="animate-in" style={{ background: C.g50, minHeight: "100%" }}>
+      <Header title={verified ? "Delivery Complete!" : unlocked ? "Compartment Open" : "Your Delivery Has Arrived!"} showBack onBack={onBack}/>
+      <div style={{ padding: "24px 20px", textAlign: "center" }}>
+        <div style={{ width: "120px", height: "120px", borderRadius: "50%", background: unlocked ? C.greenLight : C.cream, margin: "0 auto 20px", display: "flex", alignItems: "center", justifyContent: "center", border: `3px solid ${verified ? C.green : unlocked ? C.green : C.orange}`, transition: "all 0.3s" }}>
+          {verified ? <Icons.CheckCircle size={48} color={C.green}/> : unlocked ? <Icons.Unlock size={48} color={C.green}/> : <RobotIcon size={64} color={C.greenDark}/>}
+        </div>
+
+        {!unlocked && !codeExpired && <>
+          <div style={{ fontSize: "18px", fontWeight: 700, color: C.g900, marginBottom: "8px" }}>Robot SR-2847 is at your door</div>
+          <div style={{ fontSize: "13px", color: C.g500, marginBottom: "24px", lineHeight: "1.5" }}>Walk up to the robot and enter this code on its keypad to unlock your groceries</div>
+          <div style={{ background: "white", borderRadius: "20px", padding: "24px", boxShadow: "0 2px 8px rgba(0,0,0,0.08)", marginBottom: "20px" }}>
+            <div style={{ fontSize: "12px", color: C.g500, marginBottom: "12px", fontWeight: 600, letterSpacing: "1px", textTransform: "uppercase" }}>Your Unlock Code</div>
+            <div style={{ display: "flex", justifyContent: "center", gap: "8px", marginBottom: "16px" }}>
+              {code.split("").map((d,i) => <div key={i} style={{ width: "44px", height: "56px", borderRadius: "12px", background: C.greenLight, border: `2px solid ${C.green}`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: "24px", fontWeight: 800, color: C.greenDark, fontFamily: "monospace" }}>{d}</div>)}
+            </div>
+            <div style={{ fontSize: "11px", color: timeLeft < 120 ? C.red : C.g400 }}>Code expires in {formatTime(timeLeft)}</div>
+          </div>
+          <div style={{ background: C.greenLight, borderRadius: "14px", padding: "14px 16px", marginBottom: "16px", display: "flex", alignItems: "center", gap: "10px" }}>
+            <Icons.Info size={16} color={C.green}/>
+            <span style={{ fontSize: "12px", color: C.greenDark, fontWeight: 600 }}>PIN must be entered on the robot's physical keypad. This ensures only you can open it.</span>
+          </div>
+          <button onClick={() => setUnlocked(true)} style={{ width: "100%", padding: "16px", borderRadius: "16px", background: C.green, color: "white", border: "none", fontSize: "16px", fontWeight: 700, boxShadow: "0 4px 12px rgba(10,173,5,0.3)", display: "flex", alignItems: "center", justifyContent: "center", gap: "8px" }}><Icons.Lock size={20} color="white"/> I've Entered the PIN</button>
+          <div style={{ marginTop: "16px", padding: "14px", borderRadius: "12px", background: "white", border: `1px solid ${C.g200}` }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "6px" }}><Icons.Shield size={14} color={C.green}/><span style={{ fontSize: "12px", fontWeight: 600, color: C.g700 }}>Safety Features</span></div>
+            <div style={{ fontSize: "11px", color: C.g500, lineHeight: "1.6" }}>PIN-only unlock (no remote open) · 360° security cameras · GPS tracked · Temperature maintained at 37°F</div>
+          </div>
+          <button style={{ width: "100%", marginTop: "10px", padding: "12px", borderRadius: "12px", background: "white", border: `1px solid ${C.g200}`, fontSize: "13px", fontWeight: 600, color: C.g600, display: "flex", alignItems: "center", justifyContent: "center", gap: "8px" }}><Icons.Phone size={14} color={C.g500}/> Need Help? Contact Support</button>
+        </>}
+
+        {/* Code expired state */}
+        {!unlocked && codeExpired && !codeRegenerated && <>
+          <div style={{ fontSize: "18px", fontWeight: 700, color: C.red, marginBottom: "8px" }}>Unlock Code Expired</div>
+          <div style={{ fontSize: "13px", color: C.g500, marginBottom: "24px", lineHeight: "1.5" }}>Your previous code has expired for security. Generate a new one or contact support.</div>
+          <div style={{ background: C.redLight, borderRadius: "16px", padding: "16px", marginBottom: "20px", border: `1px solid ${C.red}20` }}>
+            <Icons.AlertTriangle size={24} color={C.red}/>
+            <div style={{ fontSize: "14px", fontWeight: 600, color: C.red, marginTop: "8px" }}>Code expired after 10 minutes</div>
+            <div style={{ fontSize: "12px", color: C.g500, marginTop: "4px" }}>Your groceries are safe — the compartment remains locked and temperature-controlled.</div>
+          </div>
+          <button onClick={() => { setCodeRegenerated(true); setCodeExpired(false); setTimeLeft(600); }} style={{ width: "100%", padding: "16px", borderRadius: "16px", background: C.green, color: "white", border: "none", fontSize: "16px", fontWeight: 700, boxShadow: "0 4px 12px rgba(10,173,5,0.3)", display: "flex", alignItems: "center", justifyContent: "center", gap: "8px", marginBottom: "10px" }}>
+            <Icons.RefreshCw size={18} color="white"/> Generate New Code
+          </button>
+          <button style={{ width: "100%", padding: "14px", borderRadius: "14px", background: "white", border: `1px solid ${C.g200}`, fontSize: "14px", fontWeight: 600, color: C.g700, display: "flex", alignItems: "center", justifyContent: "center", gap: "8px" }}>
+            <Icons.Phone size={16} color={C.g500}/> Contact Support
+          </button>
+        </>}
+
+        {/* Unlocked — item verification step */}
+        {unlocked && !verified && <>
+          <div style={{ fontSize: "18px", fontWeight: 700, color: C.green, marginBottom: "8px" }}>Compartment Unlocked!</div>
+          <div style={{ fontSize: "13px", color: C.g500, marginBottom: "24px" }}>Please retrieve your items and verify everything looks good. Auto-locks in 2 minutes.</div>
+          <div style={{ background: "white", borderRadius: "16px", padding: "16px", boxShadow: "0 2px 8px rgba(0,0,0,0.08)", textAlign: "left", marginBottom: "16px" }}>
+            <div style={{ fontWeight: 600, fontSize: "14px", color: C.g800, marginBottom: "12px" }}>Your Items (5)</div>
+            {["Organic Whole Milk","Sourdough Bread","Avocados (bag of 4)","Greek Yogurt, Plain (x2)","Baby Spinach"].map((it,i) => <div key={i} style={{ display: "flex", alignItems: "center", gap: "10px", padding: "8px 0", borderTop: i>0?`1px solid ${C.g100}`:"none" }}><Icons.CheckCircle size={18} color={C.green}/><span style={{ fontSize: "13px", color: C.g700 }}>{it}</span></div>)}
+          </div>
+
+          {/* Verification prompt */}
+          <div style={{ background: C.blueLight, borderRadius: "14px", padding: "14px", marginBottom: "16px", border: `1px solid ${C.blue}20`, textAlign: "left" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "6px" }}>
+              <Icons.Eye size={14} color={C.blue}/>
+              <span style={{ fontSize: "13px", fontWeight: 600, color: C.g800 }}>Everything look correct?</span>
+            </div>
+            <div style={{ fontSize: "12px", color: C.g600 }}>Check that all items are present and in good condition before confirming.</div>
+          </div>
+
+          <button onClick={() => setVerified(true)} style={{ width: "100%", padding: "16px", borderRadius: "16px", background: C.green, color: "white", border: "none", fontSize: "16px", fontWeight: 700, boxShadow: "0 4px 12px rgba(10,173,5,0.3)", marginBottom: "10px" }}>All Items Collected — Looks Great!</button>
+          <button onClick={() => setShowIssue(!showIssue)} style={{ width: "100%", padding: "12px", borderRadius: "12px", background: "white", border: `1px solid ${C.g200}`, fontSize: "13px", fontWeight: 600, color: C.g600 }}>Report an Issue</button>
+
+          {showIssue && <div className="animate-in" style={{ marginTop: "12px", background: "white", borderRadius: "14px", padding: "14px", border: `1px solid ${C.g200}`, textAlign: "left" }}>
+            <div style={{ fontSize: "13px", fontWeight: 600, color: C.g800, marginBottom: "10px" }}>What went wrong?</div>
+            {["Item missing","Item damaged","Wrong item delivered","Temperature concern"].map((issue, i) => (
+              <button key={i} style={{ width: "100%", padding: "10px 12px", borderRadius: "10px", border: `1px solid ${C.g200}`, background: "white", marginBottom: "6px", fontSize: "12px", color: C.g700, textAlign: "left", display: "flex", alignItems: "center", gap: "8px" }}>
+                <Icons.AlertTriangle size={14} color={C.orange}/> {issue}
+              </button>
+            ))}
+          </div>}
+        </>}
+
+        {/* Verified — proceed to feedback */}
+        {verified && <>
+          <div style={{ fontSize: "18px", fontWeight: 700, color: C.green, marginBottom: "8px" }}>Items Collected Successfully!</div>
+          <div style={{ fontSize: "13px", color: C.g500, marginBottom: "24px" }}>Robot SR-2847 is heading back to base. Your delivery is complete.</div>
+          <div style={{ background: C.greenLight, borderRadius: "16px", padding: "16px", border: `2px solid ${C.green}40`, marginBottom: "20px" }}>
+            <div style={{ display: "flex", justifyContent: "space-around" }}>
+              {[{v:"27 min",l:"Delivery time"},{v:"37°F",l:"Cold chain kept"},{v:"1.2 mi",l:"Distance"}].map((s,i) => <div key={i} style={{ textAlign: "center" }}>
+                <div style={{ fontSize: "18px", fontWeight: 800, color: C.greenDark }}>{s.v}</div>
+                <div style={{ fontSize: "10px", color: C.g500, marginTop: "2px" }}>{s.l}</div>
+              </div>)}
+            </div>
+          </div>
+          <button onClick={onNext} style={{ width: "100%", padding: "16px", borderRadius: "16px", background: C.green, color: "white", border: "none", fontSize: "16px", fontWeight: 700, boxShadow: "0 4px 12px rgba(10,173,5,0.3)" }}>Rate Your Experience</button>
+        </>}
+      </div>
+    </div>
+  );
+};
+
+// ═════════════════════════════════════════════════════════════════
+// SCREEN 4: FEEDBACK
+// ═════════════════════════════════════════════════════════════════
+const PostDelivery = ({ onNext, onBack }) => {
+  const [rating, setRating] = useState(0);
+  const [tags, setTags] = useState([]);
+  const [submitted, setSubmitted] = useState(false);
+  const feedbackTags = ["Fast delivery","Items intact","Easy pickup","Good temperature","Accurate tracking","Felt safe","Would use again"];
+  const toggleTag = t => setTags(p => p.includes(t) ? p.filter(x=>x!==t) : [...p, t]);
+  if (submitted) return (
+    <div className="animate-in" style={{ background: C.g50, minHeight: "100%", display: "flex", flexDirection: "column" }}>
+      <Header title="Thank You!" showBack onBack={onBack}/>
+      <div style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "40px 20px", textAlign: "center" }}>
+        <div style={{ width: "100px", height: "100px", borderRadius: "50%", background: C.greenLight, display: "flex", alignItems: "center", justifyContent: "center", marginBottom: "20px", border: `3px solid ${C.green}` }}><Icons.CheckCircle size={48} color={C.green}/></div>
+        <div style={{ fontSize: "20px", fontWeight: 700, color: C.g900, marginBottom: "8px" }}>Delivery Complete!</div>
+        <div style={{ fontSize: "14px", color: C.g500, marginBottom: "32px" }}>Thanks for trying Robot Delivery.</div>
+        <div style={{ background: "white", borderRadius: "16px", padding: "20px", width: "100%", boxShadow: "0 2px 8px rgba(0,0,0,0.08)" }}>
+          <div style={{ fontSize: "14px", fontWeight: 600, color: C.g800, marginBottom: "12px" }}>Delivery Summary</div>
+          {[["Order total","$17.24"],["Delivery fee","$0.00"],["You saved","$12.98"],["Delivery time","27 minutes"],["Distance","1.2 miles"],["Robot","SR-2847"],["Cold chain","Maintained (37°F)"]].map(([k,v],i) => <div key={i} style={{ display: "flex", justifyContent: "space-between", padding: "6px 0", fontSize: "13px" }}><span style={{ color: C.g500 }}>{k}</span><span style={{ fontWeight: 600, color: k === "You saved" ? C.green : C.g800 }}>{v}</span></div>)}
+        </div>
+        {/* Instacart+ upsell */}
+        <div style={{ background: "linear-gradient(135deg, #003D29, #0AAD05)", borderRadius: "16px", padding: "16px", width: "100%", marginTop: "16px", textAlign: "left" }}>
+          <div style={{ color: "white", fontWeight: 700, fontSize: "14px" }}>Love free Robot Delivery?</div>
+          <div style={{ color: "rgba(255,255,255,0.8)", fontSize: "12px", marginTop: "4px" }}>Get unlimited free robot deliveries + 5% credit back with Instacart+</div>
+          <button style={{ marginTop: "10px", padding: "8px 16px", borderRadius: "10px", background: "white", border: "none", fontSize: "12px", fontWeight: 700, color: C.greenDark }}>Try Instacart+ Free for 14 Days</button>
+        </div>
+        <button onClick={onNext} style={{ marginTop: "24px", width: "100%", padding: "16px", borderRadius: "16px", background: C.green, color: "white", border: "none", fontSize: "15px", fontWeight: 700 }}>View Store Associate Experience →</button>
+      </div>
+    </div>
+  );
+  return (
+    <div className="animate-in" style={{ background: C.g50, minHeight: "100%" }}>
+      <Header title="Rate Your Delivery" showBack onBack={onBack}/>
+      <div style={{ padding: "24px 20px" }}>
+        <div style={{ textAlign: "center", marginBottom: "24px" }}><RobotIcon size={56} color={C.greenDark}/><div style={{ fontSize: "18px", fontWeight: 700, color: C.g900, marginTop: "12px" }}>How was your robot delivery?</div><div style={{ fontSize: "13px", color: C.g500, marginTop: "4px" }}>Your feedback improves the experience</div></div>
+        <div style={{ display: "flex", justifyContent: "center", gap: "8px", marginBottom: "24px" }}>
+          {[1,2,3,4,5].map(s => <button key={s} onClick={() => setRating(s)} style={{ background: "none", border: "none", padding: "4px", transform: rating>=s?"scale(1.1)":"scale(1)", transition: "transform 0.15s" }}><Icons.Star size={36} color={rating>=s?C.orange:C.g300} fill={rating>=s?C.orange:"none"}/></button>)}
+        </div>
+        {rating > 0 && <div className="animate-in" style={{ background: "white", borderRadius: "16px", padding: "16px", boxShadow: "0 1px 3px rgba(0,0,0,0.06)", marginBottom: "20px" }}>
+          <div style={{ fontSize: "13px", fontWeight: 600, color: C.g700, marginBottom: "12px" }}>What went well?</div>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>{feedbackTags.map(t => <button key={t} onClick={() => toggleTag(t)} style={{ padding: "8px 14px", borderRadius: "20px", background: tags.includes(t)?C.greenLight:C.g100, border: `1.5px solid ${tags.includes(t)?C.green:C.g200}`, color: tags.includes(t)?C.greenDark:C.g600, fontSize: "12px", fontWeight: tags.includes(t)?600:400, transition: "all 0.15s" }}>{tags.includes(t)&&"✓ "}{t}</button>)}</div>
+        </div>}
+        {rating > 0 && <button onClick={() => setSubmitted(true)} style={{ width: "100%", padding: "16px", borderRadius: "16px", background: C.green, color: "white", border: "none", fontSize: "15px", fontWeight: 700, boxShadow: "0 4px 12px rgba(10,173,5,0.3)" }}>Submit Feedback</button>}
+      </div>
+    </div>
+  );
+};
+
+// ═════════════════════════════════════════════════════════════════
+// SCREEN 5: STORE ASSOCIATE VIEW (with substitutions + multi-order + timer)
+// ═════════════════════════════════════════════════════════════════
+const StoreAssociateView = ({ onNext, onBack }) => {
+  const [picked, setPicked] = useState([]);
+  const [loaded, setLoaded] = useState(false);
+  const [showSub, setShowSub] = useState(false);
+  const [subResolved, setSubResolved] = useState(false);
+  const [timerSec, setTimerSec] = useState(180); // 3 minutes elapsed
+  const [robotAssigned, setRobotAssigned] = useState(false);
+  const [showQRScan, setShowQRScan] = useState(false);
+
+  const items = [
+    {id:1,n:"Organic Whole Milk, 1 gal",a:"Dairy · Aisle 3", available: true},
+    {id:2,n:"Sourdough Bread, 1 loaf",a:"Bakery · Aisle 1", available: true},
+    {id:3,n:"Avocados, bag of 4",a:"Produce · Aisle 7", available: true},
+    {id:4,n:"Greek Yogurt, Plain (x2)",a:"Dairy · Aisle 3", available: true},
+    {id:5,n:"Baby Spinach, 5 oz",a:"Produce · Aisle 7", available: false},
+  ];
+
+  useEffect(() => {
+    const t = setInterval(() => setTimerSec(p => p + 1), 1000);
+    return () => clearInterval(t);
+  }, []);
+
+  const formatTimer = (s) => `${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}`;
+  const timerColor = timerSec < 300 ? C.green : timerSec < 420 ? C.orange : C.red;
+
+  const handlePick = (id) => {
+    if (loaded) return;
+    const item = items.find(it => it.id === id);
+    if (!item.available && !subResolved) {
+      setShowSub(true);
+      return;
+    }
+    setPicked(p => p.includes(id) ? p.filter(x => x !== id) : [...p, id]);
+  };
+
+  const allPicked = picked.length === items.length;
+
+  return (
+    <div className="animate-in" style={{ background: C.g50, minHeight: "100%" }}>
+      <div style={{ background: C.orange, padding: "16px 20px", display: "flex", alignItems: "center", gap: "12px" }}>
+        <button onClick={onBack} style={{ background: "none", border: "none", color: "white", cursor: "pointer", padding: "4px", display: "flex" }}><Icons.ArrowLeft size={20} color="white"/></button>
+        <Icons.Clipboard size={20} color="white"/>
+        <div style={{ flex: 1 }}><div style={{ color: "white", fontWeight: 700, fontSize: "16px" }}>Store Associate Portal</div><div style={{ color: "rgba(255,255,255,0.8)", fontSize: "12px" }}>Kroger · Frisco, TX — Robot Orders</div></div>
+        <Badge text="ROBOT" color="white" bg="rgba(255,255,255,0.25)"/>
+      </div>
+
+      {/* Order queue indicator */}
+      <div style={{ background: "white", padding: "10px 20px", borderBottom: `1px solid ${C.g100}`, display: "flex", alignItems: "center", gap: "10px" }}>
+        <div style={{ display: "flex", gap: "6px" }}>
+          {[{id:"#IC-78432", active: true},{id:"#IC-78450", active: false},{id:"#IC-78461", active: false}].map((o,i) => (
+            <div key={i} style={{ padding: "4px 10px", borderRadius: "8px", background: o.active ? C.orangeLight : C.g100, border: `1px solid ${o.active ? C.orange : C.g200}`, fontSize: "10px", fontWeight: 600, color: o.active ? C.orange : C.g400 }}>{o.id}</div>
+          ))}
+        </div>
+        <span style={{ fontSize: "10px", color: C.g400, marginLeft: "auto" }}>3 robot orders in queue</span>
+      </div>
+
+      <div style={{ padding: "16px 20px" }}>
+        <div style={{ background: "white", borderRadius: "16px", padding: "16px", boxShadow: "0 1px 3px rgba(0,0,0,0.06)", marginBottom: "16px" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px" }}>
+            <div><div style={{ fontWeight: 700, fontSize: "15px", color: C.g800 }}>Order #IC-78432</div><div style={{ fontSize: "12px", color: C.g500 }}>Robot Delivery · 5 items · 8.2 lbs</div></div>
+            <div style={{ background: loaded ? C.greenLight : allPicked ? C.orangeLight : C.g100, padding: "6px 12px", borderRadius: "8px" }}><span style={{ fontSize: "12px", fontWeight: 600, color: loaded ? C.green : allPicked ? C.orange : C.g500 }}>{loaded?"Loaded ✓":allPicked?"Ready to Load":`${picked.length}/5 Picked`}</span></div>
+          </div>
+          {/* Prominent timer */}
+          <div style={{ background: `${timerColor}10`, borderRadius: "10px", padding: "10px 12px", display: "flex", alignItems: "center", gap: "10px" }}>
+            <Icons.Clock size={14} color={timerColor}/>
+            <span style={{ fontSize: "12px", color: C.g600, flex: 1 }}>Customer expects delivery in <strong>25-35 min</strong></span>
+            <div style={{ background: timerColor, padding: "4px 10px", borderRadius: "8px" }}>
+              <span style={{ fontSize: "13px", fontWeight: 700, color: "white", fontFamily: "monospace" }}>{formatTimer(timerSec)}</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Substitution modal */}
+        {showSub && !subResolved && <div className="animate-in" style={{ background: "white", borderRadius: "16px", padding: "16px", boxShadow: "0 4px 16px rgba(0,0,0,0.1)", marginBottom: "16px", border: `2px solid ${C.orange}` }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "12px" }}>
+            <Icons.AlertTriangle size={18} color={C.orange}/>
+            <span style={{ fontWeight: 700, fontSize: "14px", color: C.g800 }}>Item Unavailable</span>
+          </div>
+          <div style={{ background: C.redLight, borderRadius: "10px", padding: "12px", marginBottom: "12px" }}>
+            <div style={{ fontSize: "13px", fontWeight: 600, color: C.g800, textDecoration: "line-through" }}>Baby Spinach, 5 oz</div>
+            <div style={{ fontSize: "11px", color: C.red, marginTop: "2px" }}>Out of stock</div>
+          </div>
+          <div style={{ fontSize: "12px", fontWeight: 600, color: C.g700, marginBottom: "8px" }}>Suggested Substitution:</div>
+          <div style={{ background: C.greenLight, borderRadius: "10px", padding: "12px", marginBottom: "12px", display: "flex", alignItems: "center", gap: "10px" }}>
+            <div style={{ flex: 1 }}>
+              <div style={{ fontSize: "13px", fontWeight: 600, color: C.greenDark }}>Organic Spring Mix, 5 oz</div>
+              <div style={{ fontSize: "11px", color: C.g500, marginTop: "2px" }}>Same price · $3.49 · Produce · Aisle 7</div>
+            </div>
+          </div>
+          <div style={{ fontSize: "11px", color: C.g500, marginBottom: "12px" }}>Note: Robot delivery has no live chat with customer. Substitution will be auto-approved based on customer preferences.</div>
+          <div style={{ display: "flex", gap: "8px" }}>
+            <button onClick={() => { setSubResolved(true); setShowSub(false); setPicked(p => [...p, 5]); }} style={{ flex: 1, padding: "12px", borderRadius: "12px", background: C.green, border: "none", fontSize: "13px", fontWeight: 700, color: "white" }}>Accept Sub</button>
+            <button onClick={() => { setSubResolved(true); setShowSub(false); setPicked(p => [...p, 5]); }} style={{ flex: 1, padding: "12px", borderRadius: "12px", background: "white", border: `1px solid ${C.g200}`, fontSize: "13px", fontWeight: 600, color: C.g600 }}>Skip Item</button>
+            <button onClick={() => { setSubResolved(true); setShowSub(false); }} style={{ flex: 1, padding: "12px", borderRadius: "12px", background: "white", border: `1px solid ${C.g200}`, fontSize: "13px", fontWeight: 600, color: C.g600 }}>Contact</button>
+          </div>
+        </div>}
+
+        <div style={{ background: "white", borderRadius: "16px", boxShadow: "0 1px 3px rgba(0,0,0,0.06)", marginBottom: "16px", overflow: "hidden" }}>
+          <div style={{ padding: "14px 16px", borderBottom: `1px solid ${C.g100}`, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+            <span style={{ fontWeight: 700, fontSize: "14px", color: C.g800 }}>Pick List</span>
+            <span style={{ fontSize: "11px", color: C.g400 }}>Optimized aisle route</span>
+          </div>
+          {items.map(it => <button key={it.id} onClick={() => handlePick(it.id)} style={{ width: "100%", display: "flex", alignItems: "center", gap: "12px", padding: "14px 16px", background: picked.includes(it.id)?C.greenLight+"50":"white", border: "none", borderBottom: `1px solid ${C.g100}`, cursor: loaded?"default":"pointer", textAlign: "left" }}>
+            <div style={{ width: "24px", height: "24px", borderRadius: "6px", border: `2px solid ${picked.includes(it.id)?C.green:!it.available && !subResolved?C.red:C.g300}`, background: picked.includes(it.id)?C.green:!it.available && !subResolved?C.redLight:"white", display: "flex", alignItems: "center", justifyContent: "center", transition: "all 0.15s", flexShrink: 0 }}>
+              {picked.includes(it.id) && <Icons.Check size={14} color="white"/>}
+              {!it.available && !subResolved && !picked.includes(it.id) && <Icons.AlertTriangle size={12} color={C.red}/>}
+            </div>
+            <div style={{ flex: 1 }}>
+              <div style={{ fontSize: "13px", fontWeight: 500, color: C.g800, textDecoration: picked.includes(it.id)?"line-through":"none", opacity: picked.includes(it.id)?0.6:1 }}>
+                {it.n}
+                {!it.available && !subResolved && <span style={{ color: C.red, fontSize: "11px", marginLeft: "6px" }}>(Out of stock)</span>}
+              </div>
+              <div style={{ fontSize: "11px", color: C.g400 }}>{it.a}</div>
+            </div>
+          </button>)}
+        </div>
+
+        {/* Robot assignment — only after all items picked */}
+        {!allPicked && <div style={{ background: "white", borderRadius: "16px", padding: "16px", boxShadow: "0 1px 3px rgba(0,0,0,0.06)", marginBottom: "16px", opacity: 0.6 }}>
+          <div style={{ fontWeight: 700, fontSize: "14px", color: C.g800, marginBottom: "8px" }}>Robot Assignment</div>
+          <div style={{ fontSize: "12px", color: C.g500, display: "flex", alignItems: "center", gap: "8px" }}><Icons.Info size={14} color={C.g400}/> Pick all items first, then scan a robot's QR code to assign it to this order.</div>
+        </div>}
+
+        {allPicked && !robotAssigned && <>
+          {/* QR Scan prompt */}
+          <div className="animate-in" style={{ background: "white", borderRadius: "16px", padding: "16px", boxShadow: "0 2px 8px rgba(0,0,0,0.1)", marginBottom: "16px", border: `2px solid ${C.orange}` }}>
+            <div style={{ fontWeight: 700, fontSize: "14px", color: C.g800, marginBottom: "8px" }}>All Items Picked — Assign a Robot</div>
+            <div style={{ fontSize: "12px", color: C.g500, marginBottom: "14px" }}>Go to the robot bay and scan the QR code on the nearest available robot.</div>
+            {showQRScan ? (
+              <div className="animate-in" style={{ background: C.g900, borderRadius: "14px", padding: "24px", textAlign: "center", marginBottom: "12px" }}>
+                <div style={{ width: "80px", height: "80px", margin: "0 auto", border: "3px solid white", borderRadius: "8px", display: "flex", alignItems: "center", justifyContent: "center", position: "relative" }}>
+                  <div style={{ position: "absolute", top: "-2px", left: "20%", right: "20%", height: "2px", background: C.green, animation: "pulse 1.5s infinite" }}/>
+                  <Icons.Camera size={24} color="white"/>
+                </div>
+                <div style={{ color: "white", fontSize: "12px", marginTop: "10px" }}>Scanning for robot QR code...</div>
+                <button onClick={() => { setRobotAssigned(true); setShowQRScan(false); }} style={{ marginTop: "12px", padding: "10px 20px", borderRadius: "10px", background: C.green, border: "none", fontSize: "13px", fontWeight: 700, color: "white" }}>Simulate: Robot SR-2847 Found</button>
+              </div>
+            ) : (
+              <button onClick={() => setShowQRScan(true)} style={{ width: "100%", padding: "14px", borderRadius: "14px", background: C.orange, color: "white", border: "none", fontSize: "15px", fontWeight: 700, display: "flex", alignItems: "center", justifyContent: "center", gap: "8px" }}><Icons.Camera size={18} color="white"/> Scan Robot QR Code</button>
+            )}
+          </div>
+        </>}
+
+        {robotAssigned && <div className="animate-in" style={{ background: "white", borderRadius: "16px", padding: "16px", boxShadow: "0 1px 3px rgba(0,0,0,0.06)", marginBottom: "16px" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "12px" }}>
+            <Icons.CheckCircle size={16} color={C.green}/>
+            <span style={{ fontWeight: 700, fontSize: "14px", color: C.g800 }}>Robot Assigned via QR Scan</span>
+          </div>
+          <div style={{ display: "flex", alignItems: "center", gap: "14px" }}>
+            <div style={{ width: "56px", height: "56px", borderRadius: "14px", background: C.greenLight, display: "flex", alignItems: "center", justifyContent: "center" }}><RobotIcon size={36} color={C.greenDark}/></div>
+            <div style={{ flex: 1 }}><div style={{ fontWeight: 600, fontSize: "14px", color: C.g800 }}>SR-2847</div><div style={{ fontSize: "12px", color: C.g500 }}>Serve Robotics · Bay 3</div></div>
+            <div style={{ textAlign: "right" }}><div style={{ display: "flex", alignItems: "center", gap: "4px" }}><Icons.Battery size={14} color={C.green}/><span style={{ fontSize: "13px", fontWeight: 600, color: C.green }}>87%</span></div><div style={{ display: "flex", alignItems: "center", gap: "4px", marginTop: "4px" }}><Icons.Wifi size={14} color={C.green}/><span style={{ fontSize: "12px", color: C.g500 }}>Connected</span></div></div>
+          </div>
+          <div style={{ marginTop: "14px", background: C.g50, borderRadius: "10px", padding: "12px" }}>
+            <div style={{ fontSize: "11px", fontWeight: 600, color: C.g600, marginBottom: "8px" }}>COMPARTMENT LAYOUT</div>
+            <div style={{ display: "flex", gap: "8px" }}>
+              <div style={{ flex: 2, background: "#DBEAFE", borderRadius: "8px", padding: "10px", border: "1px dashed #3B82F6", textAlign: "center" }}><span style={{ fontSize: "10px", color: "#2563EB", fontWeight: 600 }}>COLD ZONE (38°F)</span><div style={{ fontSize: "10px", color: "#60A5FA", marginTop: "2px" }}>Milk · Yogurt · Spinach</div></div>
+              <div style={{ flex: 1, background: C.cream, borderRadius: "8px", padding: "10px", border: `1px dashed ${C.orange}`, textAlign: "center" }}><span style={{ fontSize: "10px", color: C.orange, fontWeight: 600 }}>AMBIENT</span><div style={{ fontSize: "10px", color: "#F59E0B", marginTop: "2px" }}>Bread · Avocados</div></div>
+            </div>
+          </div>
+        </div>}
+        {allPicked && robotAssigned && !loaded && <button onClick={() => setLoaded(true)} style={{ width: "100%", padding: "16px", borderRadius: "16px", background: C.orange, color: "white", border: "none", fontSize: "16px", fontWeight: 700, boxShadow: "0 4px 12px rgba(255,112,9,0.3)", display: "flex", alignItems: "center", justifyContent: "center", gap: "8px" }}><Icons.Package size={20} color="white"/> Confirm Load & Dispatch Robot</button>}
+        {loaded && <div className="animate-in" style={{ background: C.greenLight, borderRadius: "16px", padding: "16px", textAlign: "center", border: `2px solid ${C.green}` }}>
+          <Icons.CheckCircle size={32} color={C.green}/><div style={{ fontWeight: 700, fontSize: "15px", color: C.greenDark, marginTop: "8px" }}>Robot Dispatched!</div><div style={{ fontSize: "12px", color: C.g500, marginTop: "4px" }}>SR-2847 is navigating to customer · ETA 28 min</div>
+          <div style={{ fontSize: "11px", color: C.g400, marginTop: "8px" }}>Pick-to-dispatch: {formatTimer(timerSec)} · Target: under 8:00</div>
+          <button onClick={onNext} style={{ marginTop: "16px", padding: "12px 24px", borderRadius: "12px", background: C.greenDark, color: "white", border: "none", fontSize: "14px", fontWeight: 600 }}>View Fleet Dashboard →</button>
+        </div>}
+      </div>
+    </div>
+  );
+};
+
+// ═════════════════════════════════════════════════════════════════
+// SCREEN 6: FLEET DASHBOARD (with alerts + trends + comparisons)
+// ═════════════════════════════════════════════════════════════════
+const FleetDashboard = ({ onBack, onNext }) => {
+  const robots = [{id:"SR-2847",s:"delivering",b:87,o:"#IC-78432",e:"28 min",c:"Preston Rd"},{id:"SR-2103",s:"available",b:94,o:"—",e:"—",c:"—"},{id:"SR-1956",s:"delivering",b:72,o:"#IC-78419",e:"12 min",c:"Legacy Dr"},{id:"SR-2501",s:"charging",b:23,o:"—",e:"—",c:"—"},{id:"SR-2290",s:"delivering",b:65,o:"#IC-78445",e:"6 min",c:"Stonebriar"},{id:"SR-1877",s:"available",b:91,o:"—",e:"—",c:"—"}];
+  const sc = {delivering:C.green,available:"#3B82F6",charging:C.orange};
+  const sl = {delivering:"En Route",available:"Available",charging:"Charging"};
+  const [showAlerts, setShowAlerts] = useState(true);
+
+  return (
+    <div className="animate-in" style={{ background: C.g50, minHeight: "100%" }}>
+      <div style={{ background: C.greenDark, padding: "16px 20px", display: "flex", alignItems: "center", gap: "12px" }}>
+        <button onClick={onBack} style={{ background: "none", border: "none", color: "white", cursor: "pointer", padding: "4px", display: "flex" }}><Icons.ArrowLeft size={20} color="white"/></button>
+        <Icons.Radio size={20} color={C.green}/><div style={{ flex: 1 }}><div style={{ color: "white", fontWeight: 700, fontSize: "16px" }}>Fleet Operations Dashboard</div><div style={{ color: "rgba(255,255,255,0.7)", fontSize: "12px" }}>Frisco-Plano Cluster · 6 robots</div></div>
+      </div>
+
+      {/* Live alerts panel */}
+      {showAlerts && <div style={{ margin: "12px 20px 0" }}>
+        <div className="animate-in" style={{ background: C.orangeLight, borderRadius: "12px", padding: "12px 14px", marginBottom: "8px", border: `1px solid ${C.orange}20`, display: "flex", alignItems: "center", gap: "10px" }}>
+          <Icons.AlertTriangle size={16} color={C.orange}/>
+          <div style={{ flex: 1 }}>
+            <div style={{ fontSize: "12px", fontWeight: 600, color: C.g800 }}>SR-2501 battery critical (23%)</div>
+            <div style={{ fontSize: "11px", color: C.g500 }}>Auto-rerouting queued order #IC-78461 to SR-1877</div>
+          </div>
+          <span style={{ fontSize: "10px", color: C.g400 }}>2m ago</span>
+        </div>
+        <div className="animate-in" style={{ background: C.greenLight, borderRadius: "12px", padding: "12px 14px", marginBottom: "8px", border: `1px solid ${C.green}20`, display: "flex", alignItems: "center", gap: "10px" }}>
+          <Icons.CheckCircle size={16} color={C.green}/>
+          <div style={{ flex: 1 }}>
+            <div style={{ fontSize: "12px", fontWeight: 600, color: C.g800 }}>SR-2290 delivery completed</div>
+            <div style={{ fontSize: "11px", color: C.g500 }}>#IC-78445 delivered to Stonebriar · 24 min</div>
+          </div>
+          <span style={{ fontSize: "10px", color: C.g400 }}>5m ago</span>
+        </div>
+        <button onClick={() => setShowAlerts(false)} style={{ width: "100%", background: "none", border: "none", fontSize: "11px", color: C.g400, padding: "4px" }}>Dismiss alerts</button>
+      </div>}
+
+      <div style={{ padding: "16px 20px" }}>
+        <div style={{ display: "flex", gap: "10px", marginBottom: "16px" }}>
+          {[{l:"Active",v:"3/6",c:C.green},{l:"Today",v:"47",c:"#3B82F6"},{l:"Success",v:"97.8%",c:C.green},{l:"Avg Time",v:"26m",c:C.orange}].map((k,i) => <div key={i} style={{ flex: 1, background: "white", borderRadius: "14px", padding: "14px 8px", textAlign: "center", boxShadow: "0 1px 3px rgba(0,0,0,0.06)" }}><div style={{ fontSize: "18px", fontWeight: 800, color: C.g900 }}>{k.v}</div><div style={{ fontSize: "10px", color: C.g500, marginTop: "2px" }}>{k.l}</div></div>)}
+        </div>
+
+        {/* Robot vs Human comparison */}
+        <div style={{ background: "white", borderRadius: "16px", padding: "16px", boxShadow: "0 1px 3px rgba(0,0,0,0.06)", marginBottom: "16px" }}>
+          <div style={{ fontWeight: 700, fontSize: "14px", color: C.g800, marginBottom: "14px", display: "flex", alignItems: "center", gap: "8px" }}>
+            <Icons.TrendingUp size={16} color={C.green}/>
+            Robot vs. Human Delivery (Same Order Profile)
+          </div>
+          <div style={{ display: "flex", gap: "8px", marginBottom: "12px" }}>
+            <div style={{ flex: 1, background: C.greenLight, borderRadius: "10px", padding: "12px", textAlign: "center" }}>
+              <RobotIcon size={20} color={C.greenDark}/>
+              <div style={{ fontSize: "11px", fontWeight: 600, color: C.greenDark, marginTop: "4px" }}>Robot</div>
+            </div>
+            <div style={{ flex: 1, background: C.g100, borderRadius: "10px", padding: "12px", textAlign: "center" }}>
+              <Icons.Users size={20} color={C.g500}/>
+              <div style={{ fontSize: "11px", fontWeight: 600, color: C.g600, marginTop: "4px" }}>Shopper</div>
+            </div>
+          </div>
+          {[{l:"Cost per delivery",r:"$4.82",h:"$9.40",w:"robot"},{l:"Avg delivery time",r:"26 min",h:"34 min",w:"robot"},{l:"On-time rate",r:"97.8%",h:"91.2%",w:"robot"},{l:"Customer NPS",r:"71",h:"68",w:"robot"},{l:"Temp compliance",r:"99.1%",h:"84.3%",w:"robot"}].map((m,i) => (
+            <div key={i} style={{ display: "flex", alignItems: "center", padding: "8px 0", borderTop: i>0?`1px solid ${C.g100}`:"none" }}>
+              <span style={{ fontSize: "12px", color: C.g600, flex: 1 }}>{m.l}</span>
+              <span style={{ fontSize: "12px", fontWeight: 700, color: C.greenDark, minWidth: "55px", textAlign: "right" }}>{m.r}</span>
+              <span style={{ fontSize: "12px", color: C.g400, minWidth: "55px", textAlign: "right" }}>{m.h}</span>
+            </div>
+          ))}
+        </div>
+
+        {/* Fleet status */}
+        <div style={{ background: "white", borderRadius: "16px", boxShadow: "0 1px 3px rgba(0,0,0,0.06)", overflow: "hidden", marginBottom: "16px" }}>
+          <div style={{ padding: "14px 16px", borderBottom: `1px solid ${C.g100}`, display: "flex", justifyContent: "space-between" }}><span style={{ fontWeight: 700, fontSize: "14px", color: C.g800 }}>Fleet Status</span><span style={{ fontSize: "12px", color: C.g400 }}>Live</span></div>
+          {robots.map((r,i) => <div key={r.id} style={{ display: "flex", alignItems: "center", gap: "12px", padding: "12px 16px", borderBottom: i<robots.length-1?`1px solid ${C.g100}`:"none" }}>
+            <div style={{ width: "36px", height: "36px", borderRadius: "10px", background: `${sc[r.s]}15`, display: "flex", alignItems: "center", justifyContent: "center" }}><RobotIcon size={22} color={sc[r.s]}/></div>
+            <div style={{ flex: 1 }}><div style={{ fontSize: "13px", fontWeight: 600, color: C.g800 }}>{r.id}</div><div style={{ fontSize: "11px", color: C.g400 }}>{r.s==="delivering"?`${r.o} → ${r.c}`:sl[r.s]}</div></div>
+            <div style={{ textAlign: "right" }}><Badge text={sl[r.s]} color={sc[r.s]}/><div style={{ fontSize: "11px", color: C.g400, marginTop: "4px" }}>{r.b}% · {r.s==="delivering"?r.e:"—"}</div></div>
+          </div>)}
+        </div>
+
+        {/* Pilot performance with week-over-week trends */}
+        <div style={{ background: "white", borderRadius: "16px", padding: "16px", boxShadow: "0 1px 3px rgba(0,0,0,0.06)" }}>
+          <div style={{ fontWeight: 700, fontSize: "14px", color: C.g800, marginBottom: "4px" }}>Pilot Performance — Week 4 of 12</div>
+          <div style={{ fontSize: "11px", color: C.g400, marginBottom: "14px" }}>All go/no-go criteria on track</div>
+
+          {/* Mini trend visualization */}
+          <div style={{ background: C.g50, borderRadius: "10px", padding: "12px", marginBottom: "14px" }}>
+            <div style={{ fontSize: "11px", fontWeight: 600, color: C.g600, marginBottom: "8px" }}>COST PER DELIVERY TREND</div>
+            <div style={{ display: "flex", alignItems: "flex-end", gap: "6px", height: "40px", marginBottom: "6px" }}>
+              {[{w:1,v:7.20},{w:2,v:5.90},{w:3,v:5.40},{w:4,v:4.82}].map((d,i) => (
+                <div key={i} style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", gap: "2px" }}>
+                  <div style={{ fontSize: "9px", fontWeight: 600, color: i === 3 ? C.green : C.g400 }}>${d.v}</div>
+                  <div style={{ width: "100%", height: `${(d.v / 8) * 30}px`, background: i === 3 ? C.green : C.g300, borderRadius: "4px 4px 0 0" }}/>
+                </div>
+              ))}
+            </div>
+            <div style={{ display: "flex", gap: "6px" }}>
+              {["Wk 1","Wk 2","Wk 3","Wk 4"].map((w,i) => <div key={i} style={{ flex: 1, textAlign: "center", fontSize: "9px", color: C.g400 }}>{w}</div>)}
+            </div>
+            <div style={{ borderTop: `1px dashed ${C.red}40`, marginTop: "4px", paddingTop: "4px", fontSize: "10px", color: C.g400, textAlign: "right" }}>Target: &lt; $5.00 ✓</div>
+          </div>
+
+          {[{l:"Cost per delivery",v:"$4.82",t:"< $5.00",d:"-8% WoW"},{l:"Success rate",v:"97.8%",t:"> 95%",d:"+1.2% WoW"},{l:"Customer opt-in",v:"22.4%",t:"> 15%",d:"+3.1% WoW"},{l:"Customer NPS",v:"71",t:"> 60",d:"+4 WoW"},{l:"Avg delivery time",v:"26 min",t:"< 35 min",d:"-2 min WoW"},{l:"Remote intervention",v:"4.1%",t:"< 10%",d:"-1.3% WoW"},{l:"Frequency change",v:"+18%",t:"> 0%",d:"Stable"}].map((m,i) => <div key={i} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "8px 0", borderTop: i>0?`1px solid ${C.g100}`:"none" }}>
+            <span style={{ fontSize: "12px", color: C.g600, flex: 1 }}>{m.l}</span>
+            <span style={{ fontSize: "13px", fontWeight: 700, color: C.g900, minWidth: "55px", textAlign: "right" }}>{m.v}</span>
+            <div style={{ marginLeft: "8px", display: "flex", alignItems: "center", gap: "4px", minWidth: "100px", justifyContent: "flex-end" }}>
+              <Icons.CheckCircle size={12} color={C.green}/><span style={{ fontSize: "10px", color: C.g400 }}>{m.t}</span>
+              <span style={{ fontSize: "10px", color: C.green, fontWeight: 600 }}>{m.d}</span>
+            </div>
+          </div>)}
+        </div>
+        {onNext && <button onClick={onNext} style={{ width: "100%", padding: "16px", borderRadius: "16px", background: "#1E3A5F", color: "white", border: "none", fontSize: "15px", fontWeight: 700, boxShadow: "0 4px 12px rgba(30,58,95,0.3)", display: "flex", alignItems: "center", justifyContent: "center", gap: "8px" }}><Icons.TrendingUp size={18} color="#60A5FA"/> View Merchant ROI Dashboard →</button>}
+      </div>
+    </div>
+  );
+};
+
+// ═════════════════════════════════════════════════════════════════
+// SCREEN 7: MERCHANT ROI DASHBOARD
+// ═════════════════════════════════════════════════════════════════
+const MerchantDashboard = ({ onBack }) => {
+  const [activeTab, setActiveTab] = useState("overview");
+  const blue = "#3B82F6";
+
+  // Mini bar chart component
+  const MiniBar = ({ data, height = 50, color = C.green }) => (
+    <div style={{ display: "flex", alignItems: "flex-end", gap: "4px", height: `${height}px` }}>
+      {data.map((d, i) => (
+        <div key={i} style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", gap: "2px" }}>
+          <div style={{ fontSize: "9px", fontWeight: 600, color: i === data.length - 1 ? color : C.g400 }}>{d.label}</div>
+          <div style={{ width: "100%", height: `${(d.value / Math.max(...data.map(x => x.value))) * (height - 16)}px`, background: i === data.length - 1 ? color : C.g300, borderRadius: "3px 3px 0 0", transition: "all 0.3s" }}/>
+        </div>
+      ))}
+    </div>
+  );
+
+  const tabs = [
+    { id: "overview", label: "Overview" },
+    { id: "revenue", label: "Revenue" },
+    { id: "operations", label: "Operations" },
+    { id: "quality", label: "Quality" },
+  ];
+
+  return (
+    <div className="animate-in" style={{ background: C.g50, minHeight: "100%" }}>
+      {/* Header — blue theme to differentiate merchant view */}
+      <div style={{ background: "#1E3A5F", padding: "16px 20px", display: "flex", alignItems: "center", gap: "12px" }}>
+        <button onClick={onBack} style={{ background: "none", border: "none", color: "white", cursor: "pointer", padding: "4px", display: "flex" }}><Icons.ArrowLeft size={20} color="white"/></button>
+        <Icons.TrendingUp size={20} color="#60A5FA"/>
+        <div style={{ flex: 1 }}>
+          <div style={{ color: "white", fontWeight: 700, fontSize: "16px" }}>Merchant ROI Dashboard</div>
+          <div style={{ color: "rgba(255,255,255,0.7)", fontSize: "12px" }}>Kroger #4821 · Frisco, TX</div>
+        </div>
+        <Badge text="WEEK 4" color="#60A5FA" bg="rgba(96,165,250,0.2)"/>
+      </div>
+
+      {/* Sub-tabs */}
+      <div style={{ background: "white", padding: "8px 16px", borderBottom: `1px solid ${C.g200}`, display: "flex", gap: "4px" }}>
+        {tabs.map(t => (
+          <button key={t.id} onClick={() => setActiveTab(t.id)} style={{ padding: "6px 12px", borderRadius: "8px", border: "none", fontSize: "11px", fontWeight: 600, background: activeTab === t.id ? "#1E3A5F" : "transparent", color: activeTab === t.id ? "white" : C.g500, transition: "all 0.2s" }}>{t.label}</button>
+        ))}
+      </div>
+
+      <div style={{ padding: "16px 20px" }}>
+
+        {/* ═══ OVERVIEW TAB ═══ */}
+        {activeTab === "overview" && <>
+          {/* Hero KPI strip */}
+          <div style={{ background: "linear-gradient(135deg, #1E3A5F, #2563EB)", borderRadius: "16px", padding: "20px", marginBottom: "16px", color: "white" }}>
+            <div style={{ fontSize: "11px", fontWeight: 600, letterSpacing: "1px", opacity: 0.7, marginBottom: "12px" }}>YOUR STORE'S PILOT IMPACT</div>
+            <div style={{ display: "flex", gap: "12px" }}>
+              <div style={{ flex: 1, textAlign: "center" }}>
+                <div style={{ fontSize: "24px", fontWeight: 800 }}>$4,950</div>
+                <div style={{ fontSize: "10px", opacity: 0.8, marginTop: "2px" }}>New revenue/week</div>
+              </div>
+              <div style={{ width: "1px", background: "rgba(255,255,255,0.2)" }}/>
+              <div style={{ flex: 1, textAlign: "center" }}>
+                <div style={{ fontSize: "24px", fontWeight: 800 }}>$0</div>
+                <div style={{ fontSize: "10px", opacity: 0.8, marginTop: "2px" }}>Your investment</div>
+              </div>
+              <div style={{ width: "1px", background: "rgba(255,255,255,0.2)" }}/>
+              <div style={{ flex: 1, textAlign: "center" }}>
+                <div style={{ fontSize: "24px", fontWeight: 800 }}>329</div>
+                <div style={{ fontSize: "10px", opacity: 0.8, marginTop: "2px" }}>Orders/week</div>
+              </div>
+            </div>
+          </div>
+
+          {/* The "VP Says Yes" card */}
+          <div style={{ background: "white", borderRadius: "16px", padding: "16px", boxShadow: "0 1px 3px rgba(0,0,0,0.06)", marginBottom: "16px" }}>
+            <div style={{ fontWeight: 700, fontSize: "14px", color: C.g800, marginBottom: "14px", display: "flex", alignItems: "center", gap: "8px" }}>
+              <Icons.CheckCircle size={16} color={C.green}/>
+              Pilot Summary — What You're Getting
+            </div>
+            {[
+              { l: "Incremental weekly revenue", v: "~$4,950", c: C.green, bold: true },
+              { l: "Annualized incremental revenue", v: "~$257K", c: C.green, bold: true },
+              { l: "Revenue per parking spot repurposed", v: "$128K/yr", c: C.green, bold: false },
+              { l: "Robot orders this week (your store)", v: "329", c: C.g800, bold: false },
+              { l: "Robot orders cluster-wide (Frisco-Plano)", v: "1,247", c: C.g800, bold: false },
+              { l: "Your capital investment", v: "$0", c: C.green, bold: true },
+              { l: "Space committed", v: "2 parking spots", c: C.g800, bold: false },
+              { l: "New hires required", v: "0", c: C.green, bold: false },
+              { l: "Pilot duration", v: "12 weeks", c: C.g800, bold: false },
+              { l: "Off-ramp available", v: "Week 8 Go/No-Go", c: C.g800, bold: false },
+            ].map((r, i) => (
+              <div key={i} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "7px 0", borderTop: i > 0 ? `1px solid ${C.g100}` : "none" }}>
+                <span style={{ fontSize: "12px", color: C.g600 }}>{r.l}</span>
+                <span style={{ fontSize: "13px", fontWeight: r.bold ? 700 : 600, color: r.c }}>{r.v}</span>
+              </div>
+            ))}
+          </div>
+
+          {/* Competitive context */}
+          <div style={{ background: "white", borderRadius: "16px", padding: "16px", boxShadow: "0 1px 3px rgba(0,0,0,0.06)", marginBottom: "16px" }}>
+            <div style={{ fontWeight: 700, fontSize: "14px", color: C.g800, marginBottom: "4px", display: "flex", alignItems: "center", gap: "8px" }}>
+              <Icons.AlertTriangle size={16} color={C.orange}/>
+              Competitive Landscape
+            </div>
+            <div style={{ fontSize: "11px", color: C.g500, marginBottom: "12px" }}>Your competitors are investing in autonomous delivery</div>
+            {[
+              { name: "Walmart", detail: "270+ Wing drone delivery locations by 2027", status: "Live" },
+              { name: "DoorDash", detail: "Own robot (Dot) + 2,000 Serve robots deployed", status: "Scaling" },
+              { name: "Uber Eats", detail: "Starship partnership operating globally", status: "Live" },
+              { name: "Kroger (current)", detail: "No autonomous delivery capability", status: "Gap" },
+            ].map((c, i) => (
+              <div key={i} style={{ display: "flex", alignItems: "center", gap: "10px", padding: "8px 0", borderTop: i > 0 ? `1px solid ${C.g100}` : "none" }}>
+                <div style={{ flex: 1 }}>
+                  <div style={{ fontSize: "13px", fontWeight: 600, color: i === 3 ? C.red : C.g800 }}>{c.name}</div>
+                  <div style={{ fontSize: "11px", color: C.g500, marginTop: "1px" }}>{c.detail}</div>
+                </div>
+                <Badge text={c.status} color={c.status === "Gap" ? C.red : c.status === "Live" ? C.green : C.orange}/>
+              </div>
+            ))}
+            <div style={{ background: C.orangeLight, borderRadius: "10px", padding: "10px 12px", marginTop: "10px", fontSize: "12px", color: C.orange, fontWeight: 500 }}>
+              First-mover advantage window: 12-18 months. Be the first autonomous-enabled store in your trade area.
+            </div>
+          </div>
+
+          {/* The Ask */}
+          <div style={{ background: "white", borderRadius: "16px", padding: "16px", boxShadow: "0 1px 3px rgba(0,0,0,0.06)", marginBottom: "16px" }}>
+            <div style={{ fontWeight: 700, fontSize: "14px", color: C.g800, marginBottom: "12px" }}>The Ask: What We Need From Your Store</div>
+            {[
+              { icon: <Icons.MapPin size={16} color={blue}/>, label: "2 parking spots", detail: "Repurposed as robot bay near store exit. < 1% of your parking capacity." },
+              { icon: <Icons.Zap size={16} color={blue}/>, label: "1 standard power outlet", detail: "Standard 120V for charging station. No special electrical work." },
+              { icon: <Icons.Users size={16} color={blue}/>, label: "Associate training (2 hrs)", detail: "Tablet-based pick list + QR scan robot assignment. No specialized skills." },
+              { icon: <Icons.Clock size={16} color={blue}/>, label: "12-week commitment", detail: "Formal Go/No-Go at Week 8. Clean exit clause if metrics don't hit targets." },
+            ].map((a, i) => (
+              <div key={i} style={{ display: "flex", gap: "12px", padding: "10px 0", borderTop: i > 0 ? `1px solid ${C.g100}` : "none" }}>
+                <div style={{ width: "36px", height: "36px", borderRadius: "10px", background: "#EFF6FF", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>{a.icon}</div>
+                <div>
+                  <div style={{ fontSize: "13px", fontWeight: 600, color: C.g800 }}>{a.label}</div>
+                  <div style={{ fontSize: "11px", color: C.g500, marginTop: "2px" }}>{a.detail}</div>
+                </div>
+              </div>
+            ))}
+            <div style={{ background: C.greenLight, borderRadius: "10px", padding: "10px 12px", marginTop: "10px", fontSize: "12px", color: C.greenDark, fontWeight: 600, display: "flex", alignItems: "center", gap: "6px" }}>
+              <Icons.Shield size={14} color={C.green}/>
+              Instacart + Serve Robotics cover all robot, infrastructure, and operational costs. Zero capital outlay for your store.
+            </div>
+          </div>
+        </>}
+
+        {/* ═══ REVENUE TAB ═══ */}
+        {activeTab === "revenue" && <>
+          {/* Incremental revenue proof */}
+          <div style={{ background: "white", borderRadius: "16px", padding: "16px", boxShadow: "0 1px 3px rgba(0,0,0,0.06)", marginBottom: "16px" }}>
+            <div style={{ fontWeight: 700, fontSize: "14px", color: C.g800, marginBottom: "4px" }}>Revenue Impact — Net New, Not Cannibalized</div>
+            <div style={{ fontSize: "11px", color: C.g500, marginBottom: "14px" }}>Robot delivery unlocks the "convenience basket" — orders too small for a $5.99 delivery fee</div>
+
+            {/* Revenue funnel */}
+            <div style={{ background: C.g50, borderRadius: "12px", padding: "14px", marginBottom: "14px" }}>
+              <div style={{ fontSize: "11px", fontWeight: 600, color: C.g600, marginBottom: "10px" }}>HOW 329 WEEKLY ORDERS BREAK DOWN</div>
+              {[
+                { label: "Total robot deliveries (your store)", value: "329/week", width: "100%", color: blue },
+                { label: "From existing Instacart customers", value: "247", width: "75%", color: C.g400 },
+                { label: "Of which: incremental occasions (+18% lift)", value: "225", width: "68%", color: C.green },
+                { label: "New-to-Instacart customers (first order ever)", value: "82", width: "25%", color: C.orange },
+              ].map((f, i) => (
+                <div key={i} style={{ marginBottom: "10px" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", fontSize: "11px", marginBottom: "3px" }}>
+                    <span style={{ color: C.g600 }}>{f.label}</span>
+                    <span style={{ fontWeight: 600, color: f.color }}>{f.value}</span>
+                  </div>
+                  <div style={{ height: "8px", background: C.g200, borderRadius: "4px" }}>
+                    <div style={{ height: "100%", width: f.width, background: f.color, borderRadius: "4px", transition: "width 0.5s ease" }}/>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div style={{ display: "flex", gap: "10px", marginBottom: "14px" }}>
+              <div style={{ flex: 1, background: C.greenLight, borderRadius: "12px", padding: "14px", textAlign: "center" }}>
+                <div style={{ fontSize: "20px", fontWeight: 800, color: C.greenDark }}>$22</div>
+                <div style={{ fontSize: "10px", color: C.g500, marginTop: "2px" }}>Avg basket (robot)</div>
+              </div>
+              <div style={{ flex: 1, background: "#EFF6FF", borderRadius: "12px", padding: "14px", textAlign: "center" }}>
+                <div style={{ fontSize: "20px", fontWeight: 800, color: "#1E3A5F" }}>3.4x</div>
+                <div style={{ fontSize: "10px", color: C.g500, marginTop: "2px" }}>Orders/month (adopters)</div>
+              </div>
+              <div style={{ flex: 1, background: C.orangeLight, borderRadius: "12px", padding: "14px", textAlign: "center" }}>
+                <div style={{ fontSize: "20px", fontWeight: 800, color: C.orange }}>2.1x</div>
+                <div style={{ fontSize: "10px", color: C.g500, marginTop: "2px" }}>Orders/month (before)</div>
+              </div>
+            </div>
+
+            <div style={{ fontSize: "11px", color: C.g500, lineHeight: "1.6", padding: "10px", background: C.g50, borderRadius: "8px" }}>
+              <strong style={{ color: C.g700 }}>Key insight:</strong> Robot orders don't replace shopper orders — they serve a different occasion. The "quick trip" (milk, bread, yogurt) that customers previously drove to a convenience store for. 73% of Americans live within 2 mi of a grocery store. This is volume you were losing to gas stations and corner stores.
+            </div>
+          </div>
+
+          {/* Weekly revenue trend */}
+          <div style={{ background: "white", borderRadius: "16px", padding: "16px", boxShadow: "0 1px 3px rgba(0,0,0,0.06)", marginBottom: "16px" }}>
+            <div style={{ fontWeight: 700, fontSize: "14px", color: C.g800, marginBottom: "12px" }}>Weekly Revenue Trend (Your Store)</div>
+            <MiniBar data={[
+              { label: "$1.8K", value: 1800 },
+              { label: "$3.1K", value: 3100 },
+              { label: "$4.2K", value: 4200 },
+              { label: "$4.9K", value: 4950 },
+            ]} height={60} color={C.green}/>
+            <div style={{ display: "flex", gap: "4px", marginTop: "6px" }}>
+              {["Wk 1", "Wk 2", "Wk 3", "Wk 4"].map((w, i) => <div key={i} style={{ flex: 1, textAlign: "center", fontSize: "9px", color: C.g400 }}>{w}</div>)}
+            </div>
+            <div style={{ display: "flex", justifyContent: "space-between", marginTop: "12px", padding: "10px", background: C.greenLight, borderRadius: "8px" }}>
+              <span style={{ fontSize: "12px", color: C.greenDark, fontWeight: 600 }}>Projected annual</span>
+              <span style={{ fontSize: "14px", fontWeight: 800, color: C.greenDark }}>~$257K</span>
+            </div>
+          </div>
+
+          {/* Basket composition — what categories are selling */}
+          <div style={{ background: "white", borderRadius: "16px", padding: "16px", boxShadow: "0 1px 3px rgba(0,0,0,0.06)", marginBottom: "16px" }}>
+            <div style={{ fontWeight: 700, fontSize: "14px", color: C.g800, marginBottom: "12px" }}>Top Categories in Robot Orders</div>
+            {[
+              { cat: "Dairy (Milk, Yogurt, Cheese)", pct: 34, color: "#3B82F6" },
+              { cat: "Produce (Fruit, Vegetables)", pct: 22, color: C.green },
+              { cat: "Bakery (Bread, Pastries)", pct: 16, color: C.orange },
+              { cat: "Snacks & Beverages", pct: 14, color: "#8B5CF6" },
+              { cat: "Household Essentials", pct: 9, color: "#EC4899" },
+              { cat: "Other", pct: 5, color: C.g400 },
+            ].map((c, i) => (
+              <div key={i} style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "8px" }}>
+                <span style={{ fontSize: "11px", color: C.g600, flex: 1 }}>{c.cat}</span>
+                <div style={{ width: "100px", height: "8px", background: C.g200, borderRadius: "4px", flexShrink: 0 }}>
+                  <div style={{ height: "100%", width: `${c.pct}%`, background: c.color, borderRadius: "4px" }}/>
+                </div>
+                <span style={{ fontSize: "11px", fontWeight: 600, color: C.g700, minWidth: "28px", textAlign: "right" }}>{c.pct}%</span>
+              </div>
+            ))}
+            <div style={{ fontSize: "11px", color: C.g500, marginTop: "8px", fontStyle: "italic" }}>
+              High-frequency perishables dominate — these are daily convenience trips, not weekly stock-ups.
+            </div>
+          </div>
+
+          {/* Daypart distribution */}
+          <div style={{ background: "white", borderRadius: "16px", padding: "16px", boxShadow: "0 1px 3px rgba(0,0,0,0.06)", marginBottom: "16px" }}>
+            <div style={{ fontWeight: 700, fontSize: "14px", color: C.g800, marginBottom: "4px" }}>Order Distribution by Time of Day</div>
+            <div style={{ fontSize: "11px", color: C.g500, marginBottom: "12px" }}>Robot orders peak during your off-hours — filling idle capacity</div>
+            <MiniBar data={[
+              { label: "8%", value: 8 },
+              { label: "24%", value: 24 },
+              { label: "14%", value: 14 },
+              { label: "28%", value: 28 },
+              { label: "19%", value: 19 },
+              { label: "7%", value: 7 },
+            ]} height={50} color={blue}/>
+            <div style={{ display: "flex", gap: "4px", marginTop: "6px" }}>
+              {["8-10a", "10a-12p", "12-2p", "2-5p", "5-7p", "7-9p"].map((w, i) => <div key={i} style={{ flex: 1, textAlign: "center", fontSize: "9px", color: C.g400 }}>{w}</div>)}
+            </div>
+            <div style={{ background: "#EFF6FF", borderRadius: "8px", padding: "8px 10px", marginTop: "10px", fontSize: "11px", color: "#1E3A5F" }}>
+              <strong>66% of robot orders</strong> arrive during 10am-5pm — traditionally low-traffic hours. Your associates have capacity without competing with in-store peak.
+            </div>
+          </div>
+        </>}
+
+        {/* ═══ OPERATIONS TAB ═══ */}
+        {activeTab === "operations" && <>
+          {/* Labor impact */}
+          <div style={{ background: "white", borderRadius: "16px", padding: "16px", boxShadow: "0 1px 3px rgba(0,0,0,0.06)", marginBottom: "16px" }}>
+            <div style={{ fontWeight: 700, fontSize: "14px", color: C.g800, marginBottom: "4px" }}>Labor Impact: Zero New Hires</div>
+            <div style={{ fontSize: "11px", color: C.g500, marginBottom: "14px" }}>Existing associates handle robot orders within current shifts</div>
+
+            {[
+              { l: "Avg pick-and-pack time per order", v: "7.2 min", target: "< 8 min target", pass: true },
+              { l: "Total associate time/week (robot orders)", v: "~39 hrs", target: "Spread across shifts", pass: true },
+              { l: "Daily robot picking load", v: "~6.3 hrs", target: "Across available staff", pass: true },
+              { l: "New hires required (pilot)", v: "0", target: null, pass: true },
+              { l: "Associate training time", v: "< 2 hours", target: "Tablet pick + QR scan", pass: true },
+            ].map((r, i) => (
+              <div key={i} style={{ display: "flex", alignItems: "center", padding: "8px 0", borderTop: i > 0 ? `1px solid ${C.g100}` : "none" }}>
+                <span style={{ fontSize: "12px", color: C.g600, flex: 1 }}>{r.l}</span>
+                <div style={{ textAlign: "right" }}>
+                  <span style={{ fontSize: "13px", fontWeight: 600, color: r.pass ? C.green : C.orange }}>{r.v}</span>
+                  {r.target && <div style={{ fontSize: "10px", color: C.g400 }}>{r.target}</div>}
+                </div>
+              </div>
+            ))}
+
+            <div style={{ background: C.greenLight, borderRadius: "10px", padding: "10px 12px", marginTop: "12px", fontSize: "12px", color: C.greenDark }}>
+              <strong>Why this works:</strong> Robot orders are simpler than shopper orders — no driving, no customer chat, substitutions auto-resolved per customer preferences. Associates focus purely on picking.
+            </div>
+          </div>
+
+          {/* Space utilization */}
+          <div style={{ background: "white", borderRadius: "16px", padding: "16px", boxShadow: "0 1px 3px rgba(0,0,0,0.06)", marginBottom: "16px" }}>
+            <div style={{ fontWeight: 700, fontSize: "14px", color: C.g800, marginBottom: "12px" }}>Space Utilization: Robot Bay</div>
+            {/* Visual robot bay layout */}
+            <div style={{ background: C.g50, borderRadius: "12px", padding: "16px", marginBottom: "12px" }}>
+              <div style={{ fontSize: "10px", fontWeight: 600, color: C.g600, marginBottom: "10px", letterSpacing: "0.5px" }}>ROBOT BAY LAYOUT (2 PARKING SPOTS)</div>
+              <div style={{ display: "flex", gap: "8px", marginBottom: "8px" }}>
+                {[1,2,3].map(n => (
+                  <div key={n} style={{ flex: 1, background: n <= 2 ? C.greenLight : "#DBEAFE", borderRadius: "8px", padding: "12px 4px", border: `1px dashed ${n <= 2 ? C.green : blue}`, textAlign: "center" }}>
+                    <RobotIcon size={16} color={n <= 2 ? C.greenDark : blue}/>
+                    <div style={{ fontSize: "9px", color: n <= 2 ? C.greenDark : blue, marginTop: "4px", fontWeight: 600 }}>{n <= 2 ? `Dock ${n}` : "Charging"}</div>
+                  </div>
+                ))}
+                <div style={{ flex: 1, background: C.cream, borderRadius: "8px", padding: "12px 4px", border: `1px dashed ${C.orange}`, textAlign: "center" }}>
+                  <Icons.Package size={16} color={C.orange}/>
+                  <div style={{ fontSize: "9px", color: C.orange, marginTop: "4px", fontWeight: 600 }}>Loading</div>
+                </div>
+              </div>
+              <div style={{ fontSize: "10px", color: C.g500, textAlign: "center" }}>~2 standard parking spots · Near store exit</div>
+            </div>
+
+            {[
+              { l: "Parking spots repurposed", v: "2 of 200+", note: "< 1% of capacity" },
+              { l: "In-store staging area", v: "~40 sq ft", note: "Near exit / existing cart corral" },
+              { l: "Electrical requirement", v: "1× 120V outlet", note: "Standard — no special work" },
+              { l: "Installation timeline", v: "< 1 week", note: "Paint, signage, outlet" },
+            ].map((r, i) => (
+              <div key={i} style={{ display: "flex", alignItems: "center", padding: "8px 0", borderTop: i > 0 ? `1px solid ${C.g100}` : "none" }}>
+                <span style={{ fontSize: "12px", color: C.g600, flex: 1 }}>{r.l}</span>
+                <div style={{ textAlign: "right" }}>
+                  <span style={{ fontSize: "13px", fontWeight: 600, color: C.g800 }}>{r.v}</span>
+                  <div style={{ fontSize: "10px", color: C.g400 }}>{r.note}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Implementation timeline */}
+          <div style={{ background: "white", borderRadius: "16px", padding: "16px", boxShadow: "0 1px 3px rgba(0,0,0,0.06)", marginBottom: "16px" }}>
+            <div style={{ fontWeight: 700, fontSize: "14px", color: C.g800, marginBottom: "14px" }}>Pilot Timeline & Gates</div>
+            {[
+              { week: "Pre", label: "Setup", desc: "Robot bay install, associate training, systems integration", done: true },
+              { week: "1-4", label: "Ramp", desc: "Gradual order volume increase. Current phase.", done: true, active: true },
+              { week: "5-7", label: "Steady state", desc: "Full volume, optimize pick-to-load times, monitor all KPIs", done: false },
+              { week: "8", label: "Go / No-Go gate", desc: "Formal review: revenue, quality, labor impact. Decide: expand, adjust, or exit.", done: false, gate: true },
+              { week: "9-12", label: "Scale decision", desc: "If Go: expand to adjacent stores. If No-Go: graceful wind-down.", done: false },
+            ].map((p, i) => (
+              <div key={i} style={{ display: "flex", gap: "12px", marginBottom: "12px" }}>
+                <div style={{ display: "flex", flexDirection: "column", alignItems: "center", width: "28px" }}>
+                  <div style={{ width: "20px", height: "20px", borderRadius: "50%", background: p.gate ? C.orange : p.done ? C.green : C.g200, display: "flex", alignItems: "center", justifyContent: "center", border: p.active ? `2px solid ${C.green}` : "none" }}>
+                    {p.done && <Icons.Check size={10} color="white"/>}
+                    {p.gate && <Icons.AlertTriangle size={10} color="white"/>}
+                  </div>
+                  {i < 4 && <div style={{ width: "2px", height: "20px", background: p.done ? C.green : C.g200, marginTop: "4px" }}/>}
+                </div>
+                <div style={{ flex: 1 }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+                    <span style={{ fontSize: "10px", fontWeight: 600, color: C.g400 }}>Wk {p.week}</span>
+                    <span style={{ fontSize: "13px", fontWeight: 600, color: p.active ? C.green : C.g800 }}>{p.label}</span>
+                  </div>
+                  <div style={{ fontSize: "11px", color: C.g500, marginTop: "2px" }}>{p.desc}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </>}
+
+        {/* ═══ QUALITY TAB ═══ */}
+        {activeTab === "quality" && <>
+          {/* Quality comparison */}
+          <div style={{ background: "white", borderRadius: "16px", padding: "16px", boxShadow: "0 1px 3px rgba(0,0,0,0.06)", marginBottom: "16px" }}>
+            <div style={{ fontWeight: 700, fontSize: "14px", color: C.g800, marginBottom: "4px" }}>Quality: Robot vs. Human Delivery</div>
+            <div style={{ fontSize: "11px", color: C.g500, marginBottom: "14px" }}>Same order profile, same store, same week</div>
+            <div style={{ display: "flex", gap: "8px", marginBottom: "12px" }}>
+              <div style={{ flex: 1, background: C.greenLight, borderRadius: "10px", padding: "10px", textAlign: "center" }}>
+                <RobotIcon size={18} color={C.greenDark}/>
+                <div style={{ fontSize: "10px", fontWeight: 600, color: C.greenDark, marginTop: "2px" }}>Robot</div>
+              </div>
+              <div style={{ flex: 1, background: C.g100, borderRadius: "10px", padding: "10px", textAlign: "center" }}>
+                <Icons.Users size={18} color={C.g500}/>
+                <div style={{ fontSize: "10px", fontWeight: 600, color: C.g600, marginTop: "2px" }}>Shopper</div>
+              </div>
+            </div>
+            {[
+              { l: "Temperature compliance", r: "99.1%", h: "84.3%", delta: "+14.8 pts", highlight: true },
+              { l: "On-time delivery", r: "97.8%", h: "91.2%", delta: "+6.6 pts", highlight: false },
+              { l: "Delivery success rate", r: "97.8%", h: "94.1%", delta: "+3.7 pts", highlight: false },
+              { l: "Customer NPS", r: "71", h: "68", delta: "+3 pts", highlight: false },
+              { l: "Avg delivery time", r: "26 min", h: "34 min", delta: "-8 min", highlight: false },
+              { l: "Items damaged rate", r: "0.3%", h: "2.1%", delta: "-1.8 pts", highlight: false },
+            ].map((m, i) => (
+              <div key={i} style={{ display: "flex", alignItems: "center", padding: "8px 0", borderTop: i > 0 ? `1px solid ${C.g100}` : "none", background: m.highlight ? C.greenLight + "50" : "transparent", margin: m.highlight ? "0 -8px" : 0, padding: m.highlight ? "8px 8px" : "8px 0", borderRadius: m.highlight ? "8px" : 0 }}>
+                <span style={{ fontSize: "12px", color: C.g600, flex: 1 }}>{m.l}</span>
+                <span style={{ fontSize: "12px", fontWeight: 700, color: C.greenDark, minWidth: "50px", textAlign: "right" }}>{m.r}</span>
+                <span style={{ fontSize: "12px", color: C.g400, minWidth: "50px", textAlign: "right" }}>{m.h}</span>
+                <span style={{ fontSize: "10px", fontWeight: 600, color: C.green, minWidth: "55px", textAlign: "right" }}>{m.delta}</span>
+              </div>
+            ))}
+          </div>
+
+          {/* Cold chain — the killer metric */}
+          <div style={{ background: "white", borderRadius: "16px", padding: "16px", boxShadow: "0 1px 3px rgba(0,0,0,0.06)", marginBottom: "16px" }}>
+            <div style={{ fontWeight: 700, fontSize: "14px", color: C.g800, marginBottom: "12px", display: "flex", alignItems: "center", gap: "8px" }}>
+              <Icons.Thermometer size={16} color={blue}/>
+              Cold Chain Integrity — Your Brand's Reputation
+            </div>
+            <div style={{ display: "flex", gap: "10px", marginBottom: "14px" }}>
+              <div style={{ flex: 1, background: "#DBEAFE", borderRadius: "12px", padding: "14px", textAlign: "center", border: "1px solid #93C5FD" }}>
+                <div style={{ fontSize: "28px", fontWeight: 800, color: "#1E3A5F" }}>99.1%</div>
+                <div style={{ fontSize: "10px", color: blue, fontWeight: 600, marginTop: "2px" }}>Robot compliance</div>
+                <div style={{ fontSize: "9px", color: C.g500, marginTop: "2px" }}>Maintained 37°F throughout</div>
+              </div>
+              <div style={{ flex: 1, background: C.g50, borderRadius: "12px", padding: "14px", textAlign: "center", border: `1px solid ${C.g200}` }}>
+                <div style={{ fontSize: "28px", fontWeight: 800, color: C.g500 }}>84.3%</div>
+                <div style={{ fontSize: "10px", color: C.g500, fontWeight: 600, marginTop: "2px" }}>Shopper compliance</div>
+                <div style={{ fontSize: "9px", color: C.g400, marginTop: "2px" }}>Variable — car temp, multi-stop</div>
+              </div>
+            </div>
+            <div style={{ background: C.redLight, borderRadius: "10px", padding: "10px 12px", fontSize: "12px", color: C.g700, lineHeight: "1.5" }}>
+              <strong style={{ color: C.red }}>Why this matters to your brand:</strong> Every spoiled milk delivery or warm yogurt is a complaint attributed to <em>your store</em>, not the delivery method. A 14.8-point improvement in temp compliance means fewer spoilage claims, fewer refunds, and stronger brand trust.
+            </div>
+          </div>
+
+          {/* Customer satisfaction */}
+          <div style={{ background: "white", borderRadius: "16px", padding: "16px", boxShadow: "0 1px 3px rgba(0,0,0,0.06)", marginBottom: "16px" }}>
+            <div style={{ fontWeight: 700, fontSize: "14px", color: C.g800, marginBottom: "12px" }}>Customer Satisfaction Signals</div>
+            {[
+              { l: "Customer NPS (robot)", v: "71", color: C.green },
+              { l: "Customer opt-in rate", v: "22.4%", color: C.green },
+              { l: "Repeat robot usage (30-day)", v: "54%", color: C.green },
+              { l: "Support ticket rate vs human", v: "1.4x", color: C.green },
+              { l: "\"Would recommend\" rate", v: "89%", color: C.green },
+            ].map((m, i) => (
+              <div key={i} style={{ display: "flex", justifyContent: "space-between", padding: "7px 0", borderTop: i > 0 ? `1px solid ${C.g100}` : "none" }}>
+                <span style={{ fontSize: "12px", color: C.g600 }}>{m.l}</span>
+                <span style={{ fontSize: "13px", fontWeight: 700, color: m.color }}>{m.v}</span>
+              </div>
+            ))}
+            <div style={{ background: C.greenLight, borderRadius: "10px", padding: "10px 12px", marginTop: "12px", fontSize: "12px", color: C.greenDark }}>
+              <strong>Brand protection:</strong> Robot issues are branded as "Instacart Robot Delivery," not "Kroger Delivery." If any robot fails, automatic fallback to a human shopper ensures your customer never has a failed experience tied to your store.
+            </div>
+          </div>
+
+          {/* Phase 2 teaser */}
+          <div style={{ background: "linear-gradient(135deg, #1E3A5F, #2563EB)", borderRadius: "16px", padding: "16px", marginBottom: "16px" }}>
+            <div style={{ color: "white", fontWeight: 700, fontSize: "14px", marginBottom: "8px" }}>Phase 2: Scaling Beyond Pilot</div>
+            <div style={{ color: "rgba(255,255,255,0.8)", fontSize: "12px", lineHeight: "1.6", marginBottom: "12px" }}>If Go/No-Go passes at Week 8, here's what's next:</div>
+            {[
+              "Expand to 3-5 adjacent Kroger stores in DFW",
+              "AI-powered exception console (1 operator : 50 robots)",
+              "Multi-stop batching to improve unit economics further",
+              "Kroger-branded \"Powered by Instacart\" in-store signage",
+            ].map((s, i) => (
+              <div key={i} style={{ display: "flex", gap: "8px", marginBottom: "4px" }}>
+                <Icons.ChevronRight size={12} color="#60A5FA"/>
+                <span style={{ fontSize: "11px", color: "rgba(255,255,255,0.9)" }}>{s}</span>
+              </div>
+            ))}
+          </div>
+        </>}
+      </div>
+    </div>
+  );
+};
+
+// ═════════════════════════════════════════════════════════════════
+// MAIN APP
+// ═════════════════════════════════════════════════════════════════
+function App() {
+  const [screen, setScreen] = useState(0);
+  const screens = [
+    { id: "checkout", label: "Checkout", icon: "cart" },
+    { id: "tracking", label: "Tracking", icon: "nav" },
+    { id: "arrival", label: "Arrival", icon: "lock" },
+    { id: "feedback", label: "Feedback", icon: "star" },
+    { id: "associate", label: "Store View", icon: "clip" },
+    { id: "fleet", label: "Fleet Ops", icon: "radio" },
+    { id: "merchant", label: "Merchant ROI", icon: "trending" },
+  ];
+  const iconMap = { cart: Icons.ShoppingCart, nav: Icons.Navigation, lock: Icons.Lock, star: Icons.Star, clip: Icons.Clipboard, radio: Icons.Radio, trending: Icons.TrendingUp };
+
+  return (
+    <div style={{ maxWidth: "420px", margin: "0 auto", background: C.g50, minHeight: "100vh", position: "relative", borderRadius: "24px", overflow: "hidden", boxShadow: "0 8px 32px rgba(0,0,0,0.12)" }}>
+      {/* Top nav */}
+      <div style={{ background: "white", padding: "8px 8px", borderBottom: `1px solid ${C.g200}`, display: "flex", gap: "3px", overflowX: "auto", position: "sticky", top: 0, zIndex: 100 }}>
+        {screens.map((s,i) => { const Ic = iconMap[s.icon]; return (
+          <button key={s.id} onClick={() => setScreen(i)} style={{ padding: "7px 10px", borderRadius: "10px", background: screen===i?C.greenDark:"transparent", color: screen===i?"white":C.g500, border: "none", fontSize: "10px", fontWeight: 600, whiteSpace: "nowrap", display: "flex", alignItems: "center", gap: "4px", transition: "all 0.2s" }}>
+            <Ic size={12} color={screen===i?"white":C.g500}/> {s.label}
+          </button>
+        );})}
+      </div>
+      {/* View indicator */}
+      <div style={{ background: screen<=3?C.greenLight:screen===6?"#EFF6FF":C.orangeLight, padding: "8px 20px", display: "flex", alignItems: "center", gap: "8px", borderBottom: `1px solid ${screen<=3?C.green:screen===6?"#3B82F6":C.orange}20` }}>
+        <Icons.Eye size={12} color={screen<=3?C.green:screen===6?"#3B82F6":C.orange}/>
+        <span style={{ fontSize: "10px", fontWeight: 600, letterSpacing: "0.5px", color: screen<=3?C.greenDark:screen===6?"#1E3A5F":C.orange, textTransform: "uppercase" }}>{screen<=3?"Customer Experience":screen===6?"Merchant / Retail Partner Experience":"Operations Experience"}</span>
+      </div>
+      {screen===0 && <DeliverySelection onNext={() => setScreen(1)}/>}
+      {screen===1 && <LiveTracking onNext={() => setScreen(2)} onBack={() => setScreen(0)}/>}
+      {screen===2 && <ArrivalUnlock onNext={() => setScreen(3)} onBack={() => setScreen(1)}/>}
+      {screen===3 && <PostDelivery onNext={() => setScreen(4)} onBack={() => setScreen(2)}/>}
+      {screen===4 && <StoreAssociateView onNext={() => setScreen(5)} onBack={() => setScreen(3)}/>}
+      {screen===5 && <FleetDashboard onBack={() => setScreen(4)} onNext={() => setScreen(6)}/>}
+      {screen===6 && <MerchantDashboard onBack={() => setScreen(5)}/>}
+      {/* Footer */}
+      <div style={{ padding: "20px", textAlign: "center", borderTop: `1px solid ${C.g200}`, background: "white" }}>
+        <div style={{ fontSize: "11px", color: C.g400 }}>Instacart Autonomous Delivery — Interactive Prototype</div>
+        <div style={{ fontSize: "10px", color: C.g300, marginTop: "4px" }}>Built by Prarthna Tandon · APM Challenge 2026</div>
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.render(<App/>, document.getElementById("root"));
+</script>
+</body>
+</html>
